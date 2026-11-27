@@ -2,22 +2,23 @@ import { modeText } from '@/lib/config';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@/hooks/useMutation';
 import { useToast } from '@/components/ui/Toast';
+import { msg, useT } from '@/i18n/I18nContext';
 import { commentsService, type CommentPatch } from '@/services/comments';
 import type { CommentStatus, InstagramComment } from '@/types/comments';
 import type { Lead } from '@/types/domain';
+import { statusMeta } from './commentMeta';
 
+/** Toast texts per new status (English keys; translated when shown). */
 const statusToast: Partial<Record<CommentStatus, { title: string; description?: string }>> = {
-  reviewed: { title: 'Marked as reviewed', description: modeText('Removed from the awaiting-review queue (local demo store).', 'Removed from the awaiting-review queue.') },
-  responded: {
-    title: 'Marked as responded',
-    description: modeText('Status updated locally. The prototype does not post replies to Instagram — reply from the Instagram app.', 'Status saved in InstaBoard. Replies are not posted to Instagram — reply from the Instagram app.'),
-  },
-  archived: { title: 'Comment archived', description: 'Hidden from the open queue. Nothing was changed on Instagram.' },
-  needs_response: { title: 'Moved back to the response queue' },
+  reviewed: { title: msg('Marked as reviewed'), description: msg('Removed from the “Needs a reply” list.') },
+  responded: { title: msg('Marked as replied'), description: msg('Saved here only. Reply in the Instagram app — SocialBoard does not post replies.') },
+  archived: { title: msg('Comment archived'), description: msg('Hidden from the list. Nothing changed on Instagram.') },
+  needs_response: { title: msg('Moved back to “Needs a reply”') },
 };
 
-/** Triage mutations for Comments Intelligence (local in-memory store; nothing is sent to Instagram). */
+/** Triage actions for the Comments page (nothing is sent to Instagram). */
 export function useCommentActions() {
+  const t = useT();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -25,23 +26,31 @@ export function useCommentActions() {
   const bulk = useMutation((ids: string[], status: CommentStatus) => commentsService.bulkSetStatus(ids, status), { invalidate: ['comments'] });
   const convert = useMutation((id: string) => commentsService.convertToLead(id), {
     invalidate: ['leads', 'comments'],
-    onError: (e) => toast({ tone: 'error', title: 'Lead could not be created', description: e.message }),
+    onError: (e) => toast({ tone: 'error', title: t('Could not create the lead'), description: e.message }),
   });
 
   const setStatus = async (comment: InstagramComment, status: CommentStatus) => {
     const res = await update.mutate(comment.id, { status });
-    const msg = statusToast[status];
-    if (res && msg) toast({ tone: status === 'responded' ? 'demo' : 'success', ...msg });
+    const note = statusToast[status];
+    if (res && note) toast({ tone: status === 'responded' ? 'demo' : 'success', title: t(note.title), description: note.description ? t(note.description) : undefined });
   };
 
   const toggleFlag = async (comment: InstagramComment) => {
     const res = await update.mutate(comment.id, { flagged: !comment.flagged });
-    if (res) toast({ tone: 'success', title: res.flagged ? 'Comment flagged for follow-up' : 'Flag removed' });
+    if (res) toast({ tone: 'success', title: res.flagged ? t('Flagged for follow-up') : t('Flag removed') });
   };
 
   const bulkSetStatus = async (ids: string[], status: CommentStatus) => {
     const res = await bulk.mutate(ids, status);
-    if (res) toast({ tone: 'success', title: `${res.updated} comment${res.updated === 1 ? '' : 's'} updated`, description: `Status set to ${status.replace('_', ' ')} ${modeText(' (local demo store)', '')}.` });
+    if (res)
+      toast({
+        tone: 'success',
+        title: t('Comments updated: {count}', { count: res.updated }),
+        description: modeText(
+          t('New status: {status} (sample data)', { status: t(statusMeta[status].label) }),
+          t('New status: {status}', { status: t(statusMeta[status].label) }),
+        ),
+      });
     return res;
   };
 
@@ -54,17 +63,21 @@ export function useCommentActions() {
    */
   const convertToLead = async (comment: InstagramComment, existing: Lead | undefined): Promise<Lead | undefined> => {
     if (!comment.campaignId && !existing) {
-      toast({ tone: 'warning', title: 'Cannot convert', description: 'This comment is not attributed to a campaign.' });
+      toast({ tone: 'warning', title: t('Cannot make a lead'), description: t('This comment is not linked to a campaign.') });
       return undefined;
     }
     const result = await convert.mutate(comment.id);
     if (!result) return undefined;
     if (!result.created) {
-      toast({ tone: 'info', title: `${result.lead.name} is already a lead`, description: 'Linked this comment to the existing lead instead of creating a duplicate.' });
+      toast({ tone: 'info', title: t('{name} is already a lead', { name: result.lead.name }), description: t('Linked this comment to that lead. No duplicate was made.') });
       openLead(result.lead.id);
       return undefined;
     }
-    toast({ tone: 'success', title: `Lead created: ${result.lead.name}`, description: modeText('Added to the Leads pipeline as "New" (local demo data). Use "Open lead" to view it.', 'Added to the Leads pipeline as "New". Use "Open lead" to view it.') });
+    toast({
+      tone: 'success',
+      title: t('Lead created: {name}', { name: result.lead.name }),
+      description: modeText(t('Added to Leads as “New” (sample data).'), t('Added to Leads as “New”.')),
+    });
     return result.lead;
   };
 

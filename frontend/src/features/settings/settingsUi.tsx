@@ -1,15 +1,40 @@
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Overlay';
+import { msg, useT } from '@/i18n/I18nContext';
 import { cn } from '@/lib/format';
+import type { TeamMember } from '@/types/domain';
+
+const ROLE_LABELS: Record<TeamMember['access'], string> = {
+  Owner: msg('Owner'),
+  Admin: msg('Admin'),
+  Editor: msg('Editor'),
+  Viewer: msg('Viewer'),
+};
+
+/** English role label (translate with t()). */
+export const roleLabel = (role: TeamMember['access']) => ROLE_LABELS[role] ?? role;
 
 /** Export field styles (Settings screen inputs use 4px radius + focus ring). */
 export const inputCls =
-  'w-full h-9 px-3 text-sm rounded bg-surface-card border border-border-strong text-text-primary focus:outline-none focus:ring-1 focus:ring-border-focused font-medium';
+  'w-full h-9 px-3 text-sm rounded bg-slate-950 border border-slate-700 text-text-primary focus:outline-none focus:ring-1 focus:ring-border-focused font-medium';
 export const labelCls = 'block font-label-sm text-label-sm text-text-primary mb-1';
 
 export function SettingsCard({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('bg-surface-card border border-border-strong rounded-lg p-5', className)}>{children}</div>;
+  return <div className={cn('bg-surface-card border border-border-strong rounded-xl shadow-card p-5', className)}>{children}</div>;
+}
+
+/** Card title with one short subtitle line and optional actions on the right. */
+export function SectionTitle({ title, subtitle, actions, className }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; className?: string }) {
+  return (
+    <div className={cn('flex flex-wrap items-start justify-between gap-3 mb-4', className)}>
+      <div className="min-w-0">
+        <h2 className="font-heading text-[1.0625rem] font-semibold text-text-primary flex items-center gap-1.5">{title}</h2>
+        {subtitle && <p className="text-body-sm text-text-secondary mt-0.5">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
+    </div>
+  );
 }
 
 /** Export-styled switch (brand amber or AI indigo track). */
@@ -40,12 +65,12 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative inline-flex shrink-0 items-center rounded-full transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary',
+        'relative inline-flex shrink-0 items-center rounded-full transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
         track,
-        checked ? (tone === 'ai' ? 'bg-ai-accent' : 'bg-primary-container') : 'bg-slate-300',
+        checked ? (tone === 'ai' ? 'bg-ai-accent' : 'bg-primary-container') : 'bg-slate-700',
       )}
     >
-      <span className={cn('absolute top-[2px] left-[2px] bg-white border rounded-full transition-transform', knob, checked ? `${shift} border-white` : 'border-slate-300')} />
+      <span className={cn('absolute top-[2px] left-[2px] bg-white border rounded-full transition-transform', knob, checked ? `${shift} border-white` : 'border-slate-700')} />
     </button>
   );
 }
@@ -53,7 +78,7 @@ export function Switch({
 export function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p className="text-[11px] text-error font-medium mt-1" role="alert">
+    <p className="text-[0.6875rem] text-error font-medium mt-1" role="alert">
       {message}
     </p>
   );
@@ -79,6 +104,7 @@ export function ConfirmModal({
   icon?: string;
   loading?: boolean;
 }) {
+  const t = useT();
   return (
     <Modal
       open={open}
@@ -88,7 +114,7 @@ export function ConfirmModal({
       title={title}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="danger" onClick={onConfirm} loading={loading} data-autofocus>
             {confirmLabel}
           </Button>

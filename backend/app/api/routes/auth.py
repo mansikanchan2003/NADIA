@@ -1,6 +1,7 @@
 """Authentication routes.
 
-Public (no session): POST /auth/login, POST /auth/invitations/preview, POST /auth/invitations/accept.
+Public (no session): POST /auth/login, POST /auth/signup, POST /auth/invitations/preview, POST /auth/invitations/accept.
+Only emails on ALLOWED_EMAIL_DOMAINS (default eko.co.in) can sign up, sign in or accept invitations.
 Invitation tokens travel only in request bodies (never in URLs), so they do not end up in access logs.
 Everything else requires a valid session; state-changing calls also require the CSRF header.
 """
@@ -91,6 +92,26 @@ def login(body: s.LoginIn, request: Request, response: Response, db: DB):
     commit(db, None)
     _set_session_cookie(request, response, token)
     return result
+
+
+SIGNUP_MESSAGE = ("If this email can be registered, your request was sent to the workspace admins. "
+                  "You can sign in once an owner or admin approves it.")
+
+
+@router.post("/signup", response_model=s.SignupOut, status_code=status.HTTP_202_ACCEPTED,
+             summary="Request an account (allowed email domains only); an Owner/Admin must approve it before sign-in",
+             responses={403: {"description": "Domain not allowed or sign-up disabled"}, 429: {"description": "Rate limited"}})
+def signup(body: s.SignupIn, request: Request, db: DB):
+    settings = request.app.state.settings
+    svc.check_origin(settings, "POST", request.headers.get("origin"))
+    member = svc.signup(db, settings, request.app.state.rate_limiter, name=body.name, email=body.email,
+                        password=body.password.get_secret_value(), ip=_client_ip(request))
+    if member is not None:
+        _security_event(db, workspace_id=member.workspace_id, actor_id=member.id, title="Sign-up Requested",
+                        summary=f"{member.name} ({member.email}) requested access. An owner or admin must approve it in Settings → Workspace & Team.",
+                        payload={"type": "AUTH_SIGNUP_REQUESTED", "member_id": member.id})
+    commit(db, None)
+    return s.SignupOut(message=SIGNUP_MESSAGE)
 
 
 @router.post("/invitations/preview", response_model=s.InvitationPreviewOut, summary="Preview an invitation (public; 404 if invalid/expired)")

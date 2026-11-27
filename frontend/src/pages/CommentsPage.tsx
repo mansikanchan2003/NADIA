@@ -1,12 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CommentAiToolbar } from '@/features/ai/CommentAiPanel';
 import { isDemoMode } from '@/lib/config';
 import { Drawer } from '@/components/ui/Overlay';
-import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useQuery } from '@/hooks/useQuery';
+import { useT } from '@/i18n/I18nContext';
 import { accountService } from '@/services/accounts';
 import { campaignService } from '@/services/campaigns';
 import { commentsService } from '@/services/comments';
@@ -14,6 +13,7 @@ import { contentService } from '@/services/content';
 import { leadService } from '@/services/leads';
 import type { CommentIntent, CommentStatus, InstagramComment } from '@/types/comments';
 import type { Lead } from '@/types/domain';
+import { CommentAiRow } from '@/features/comments/CommentAiRow';
 import { CommentDetailBody, CommentDetailFooter, CommentDetailPanel, type DetailPanelProps } from '@/features/comments/CommentDetailPanel';
 import { CommentFilterBar } from '@/features/comments/CommentFilterBar';
 import { CommentInsightPanels } from '@/features/comments/CommentInsightPanels';
@@ -51,7 +51,7 @@ function downloadCsv(rows: InstagramComment[], contentTitle: (id: string) => str
   const header = ['id', 'author', 'handle', 'comment', 'content', 'sentiment', 'intent', 'lead_potential', 'intent_score', 'status', 'received_at'];
   const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
   const lines = rows.map((c) => [c.ref, c.authorName, `@${c.handle}`, c.text, contentTitle(c.contentId), c.sentiment, c.intent, c.leadPotential, c.intentScore, c.status, c.receivedAt].map(esc).join(','));
-  const csv = [`# DEMO DATA - sample comments exported from Eko InstaBoard prototype`, header.join(','), ...lines].join('\n');
+  const csv = [`# DEMO DATA - sample comments exported from Eko SocialBoard prototype`, header.join(','), ...lines].join('\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
@@ -63,7 +63,8 @@ function downloadCsv(rows: InstagramComment[], contentTitle: (id: string) => str
 }
 
 export default function CommentsPage() {
-  useDocumentTitle('Comments Intelligence');
+  const t = useT();
+  useDocumentTitle(t('Comments'));
   const toast = useToast();
   const navigate = useNavigate();
   const isXl = useMediaQuery('(min-width: 1280px)');
@@ -139,12 +140,12 @@ export default function CommentsPage() {
     setSort('priority');
     if (queue[0]) select(queue[0]);
     scrollToTable();
-    toast({ tone: 'info', title: 'Fast triage mode', description: `${queue.length} sample comments awaiting response, highest priority first.` });
+    toast({ tone: 'info', title: t('Most important first'), description: t('{count} comments need a reply. The most important is open.', { count: queue.length }) });
   };
 
   const exportCsv = () => {
     downloadCsv(visible, contentTitle);
-    toast({ tone: 'demo', title: 'CSV downloaded', description: `${visible.length} sample comments (demo data) matching the current filters.` });
+    toast({ tone: 'demo', title: t('CSV downloaded'), description: t('{count} sample comments that match your filters.', { count: visible.length }) });
   };
 
   const detailProps = (c: InstagramComment): DetailPanelProps => ({
@@ -157,7 +158,11 @@ export default function CommentsPage() {
     converting: actions.isConverting,
     onCopyReply: async () => {
       const ok = await copyText(c.suggestedReply);
-      toast(ok ? { tone: 'success', title: 'AI response copied to clipboard', description: 'Paste it as a reply in Instagram — the prototype does not post replies.' } : { tone: 'error', title: 'Copy failed', description: 'Select the text and copy it manually.' });
+      toast(
+        ok
+          ? { tone: 'success', title: t('Reply copied'), description: t('Paste it as a reply in the Instagram app. SocialBoard does not post replies.') }
+          : { tone: 'error', title: t('Could not copy'), description: t('Select the text and copy it by hand.') },
+      );
     },
     onMarkResponded: () => actions.setStatus(c, 'responded'),
     onMarkReviewed: () => actions.setStatus(c, 'reviewed'),
@@ -168,10 +173,10 @@ export default function CommentsPage() {
   });
 
   const header = (
-    <>
+    <div className="space-y-4">
       <CommentsHeader selectedCount={checked.size} onBulkStatus={bulk} onExport={exportCsv} onStartTriage={startTriage} />
-      {!isDemoMode && <CommentAiToolbar />}
-    </>
+      {!isDemoMode && <CommentAiRow />}
+    </div>
   );
 
   if (summaryQ.status === 'loading' || listQ.status === 'loading') {
@@ -202,7 +207,7 @@ export default function CommentsPage() {
   const summary = summaryQ.data;
 
   return (
-    <div className="pb-12">
+    <div className="pb-12 space-y-6">
       {header}
       <CommentFilterBar
         filters={filters}
@@ -216,7 +221,7 @@ export default function CommentsPage() {
       />
       <CommentKpiStrip summary={summary} onShowAwaiting={() => applyFilters({ status: 'needs_response' })} onShowLeads={() => applyFilters({ potential: 'high' })} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <SentimentPanel summary={summary} trend={trendQ.data} onDeepDive={() => applyFilters({ sentiment: 'positive' })} />
         <IntentMatrix
           summary={summary}
@@ -225,7 +230,7 @@ export default function CommentsPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-6 scroll-mt-20">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <CommentTable
           rows={visible}
           selectedId={selected?.id}
@@ -233,8 +238,6 @@ export default function CommentsPage() {
           onCheckedChange={setChecked}
           sort={sort}
           onSort={setSort}
-          search={filters.search}
-          onSearch={(search) => setFilters((f) => ({ ...f, search }))}
           leadFor={leadFor}
           contentById={contentById}
           totalComments={summary.totalComments}
@@ -254,8 +257,8 @@ export default function CommentsPage() {
         {selected ? (
           <CommentDetailPanel ref={replyRef} {...detailProps(selected)} />
         ) : (
-          <div className="hidden xl:flex xl:col-span-4 bg-surface-card border border-dashed border-border-strong rounded items-center justify-center p-6 text-center text-body-sm text-text-secondary">
-            Select a comment to see its AI analysis and lead conversion options.
+          <div className="hidden xl:flex xl:col-span-4 bg-surface-card border border-dashed border-border-strong rounded-xl items-center justify-center p-6 text-center text-body-sm text-text-secondary">
+            {t('Pick a comment to see the AI read and make it a lead.')}
           </div>
         )}
       </div>
@@ -270,26 +273,16 @@ export default function CommentsPage() {
         }
       />
 
-      <div className="mt-8 p-3 rounded bg-surface-card-subtle border border-border-strong text-label-sm font-label-sm text-text-secondary flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Icon name="science" className="text-text-tertiary" />
-          <span>
-            Demo data — this prototype has no Instagram connection. In production, comments would sync via the official Meta Graph API; the table above is a labelled sample of the{' '}
-            {summary.totalComments.toLocaleString('en-US')} comments in the period.
-          </span>
-        </div>
-        <div className="flex items-center gap-4 text-label-code font-label-code text-text-tertiary">
-          <span>SNAPSHOT: OCT 31, 2024</span>
-          <span>SOURCE: DEMO DATASET</span>
-        </div>
-      </div>
+      <p className="text-label-sm text-text-tertiary flex items-center gap-1.5">
+        {t('Sample data, not from Instagram. The list shows a sample of {count} comments, as of Oct 31, 2024.', { count: summary.totalComments.toLocaleString('en-US') })}
+      </p>
 
       {!isXl && selected && (
         <Drawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          title="Comment Detail & Lead Conversion"
-          subtitle={`ID ${selected.ref}`}
+          title={t('Comment')}
+          subtitle={`#${selected.ref}`}
           footer={<CommentDetailFooter {...detailProps(selected)} />}
         >
           <CommentDetailBody ref={drawerReplyRef} {...detailProps(selected)} />

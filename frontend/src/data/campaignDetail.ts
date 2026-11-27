@@ -11,7 +11,7 @@ const DAYS = 31;
 
 /**
  * Deterministic cumulative series: daily increments follow a smooth wave (no randomness) and are
- * scaled so the last point equals the period total (e.g. Oct views end at 842K vs Sep 705K).
+ * scaled so the last point equals the period total (e.g. Oct views end at 84.2K vs Sep 70.5K).
  */
 function cumulative(total: number, baselineTotal: number, opts: { launchBoost?: number; phase?: number } = {}): TrendPoint[] {
   const boost = opts.launchBoost ?? 0.5;

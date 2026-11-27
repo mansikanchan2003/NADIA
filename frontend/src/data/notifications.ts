@@ -2,7 +2,7 @@ import type { NotificationItem, NotificationPreferences } from '@/types/notifica
 import { HINDI_REELS_INSIGHT_TITLE } from './insightTitles';
 
 /**
- * DEMO DATA — Notifications Inbox (eko_instaboard_notifications_inbox export).
+ * DEMO DATA — Notifications Inbox (eko_socialboard_notifications_inbox export).
  * Every item links to a real route/entity and quotes canonical figures (campaigns.ts, content.ts,
  * accounts.ts, leads.ts, overview.ts, reports.ts) so numbers agree with the screens they open.
  */
@@ -85,7 +85,7 @@ export const notifications: NotificationItem[] = [
     category: 'reports',
     priority: 'standard',
     title: 'Report Generated Successfully: SBI CSP Recruitment Campaign',
-    body: 'Report #REP-2024-884 (Campaign Performance) generated for Oct 01 - Oct 31, 2024. 1.47M views and 328 leads across SBI CSP October and SBI CSP Mitra Recruitment (demo data).',
+    body: 'Report #REP-2024-884 (Campaign Performance) generated for Oct 01 - Oct 31, 2024. 147K views and 328 leads across SBI CSP October and SBI CSP Mitra Recruitment (demo data).',
     emphasis: ['#REP-2024-884'],
     timeLabel: '4h ago',
     timestampLabel: 'Oct 31, 2024 • 10:30 AM IST',
@@ -110,7 +110,7 @@ export const notifications: NotificationItem[] = [
     category: 'content',
     priority: 'standard',
     title: 'Reel Pacing Surge: SBI CSP Mitra Recruitment Reel',
-    body: 'SBI CSP Mitra Recruitment Reel achieved a 42.6% completion rate (benchmark: 18%) and crossed 412K views, with 62% of account reach coming from non-followers.',
+    body: 'SBI CSP Mitra Recruitment Reel achieved a 42.6% completion rate (benchmark: 18%) and crossed 41.2K views, with 62% of account reach coming from non-followers.',
     emphasis: ['42.6% completion rate'],
     timeLabel: '6h ago',
     timestampLabel: 'Oct 31, 2024 • 6 hours ago',
@@ -120,7 +120,7 @@ export const notifications: NotificationItem[] = [
     icon: 'trending_up',
     tone: 'emerald',
     badge: { label: 'Discovery Boost', tone: 'emerald' },
-    tags: [{ label: 'Views: 412K' }, { label: 'Engagement: 6.2%' }],
+    tags: [{ label: 'Views: 41.2K' }, { label: 'Engagement: 6.2%' }],
     primaryAction: { label: 'View Reel Analytics', href: '/content/sbi-csp-mitra-reel' },
     meta: [
       { label: 'Associated account', value: '@ekoindia' },

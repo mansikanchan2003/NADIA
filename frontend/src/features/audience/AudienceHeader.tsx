@@ -1,50 +1,69 @@
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { DemoBadge } from '@/components/ui/Badge';
-import { Icon } from '@/components/ui/Icon';
+import { Button } from '@/components/ui/Button';
+import { Dropdown, MenuItem } from '@/components/ui/Controls';
 import { useToast } from '@/components/ui/Toast';
+import { useT } from '@/i18n/I18nContext';
 import { exportAudienceReport } from './exportAudienceReport';
 import type { AudiencePageData } from './model';
 
-const btn =
-  'px-3 py-1.5 bg-surface-card border border-border-strong hover:bg-surface-canvas text-text-primary font-label-md text-label-md font-semibold rounded flex items-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
-
-/** Title, honest demo labelling (replaces "LIVE ATTRIBUTION") and page actions. */
+/** Title, a small "Sample data" cue, Export and a "More" menu with the page links. */
 export function AudienceHeader({ data }: { data: AudiencePageData | undefined }) {
+  const t = useT();
   const toast = useToast();
+  const navigate = useNavigate();
   return (
-    <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-      <div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-headline-lg text-headline-lg text-text-primary font-bold">Audience Intelligence</h1>
-          <DemoBadge label="Demo attribution" />
-        </div>
-        <p className="font-body-md text-body-md text-text-secondary mt-1">
-          Understand who is engaging with your Instagram content and how your audience composition is changing.
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <button
-          type="button"
-          className={btn}
-          disabled={!data}
-          onClick={() => {
-            if (!data) return;
-            exportAudienceReport(data);
-            toast({ tone: 'demo', title: 'Audience report downloaded', description: 'CSV generated in your browser from the demo dataset.' });
-          }}
-        >
-          <Icon name="file_download" className="text-[16px]" />
-          <span>Export Audience Report</span>
-        </button>
-        <Link to="/campaigns" className={btn}>
-          <span>View Campaigns</span>
-          <Icon name="arrow_forward" className="text-[16px]" />
-        </Link>
-        <Link to="/leads" className={btn}>
-          <span>View Leads</span>
-          <Icon name="arrow_forward" className="text-[16px]" />
-        </Link>
-      </div>
-    </div>
+    <PageHeader
+      title={t('Audience')}
+      titleAddon={<DemoBadge />}
+      description={t('Who sees your posts and who follows you.')}
+      actions={
+        <>
+          <Button
+            icon="file_download"
+            disabled={!data}
+            onClick={() => {
+              if (!data) return;
+              exportAudienceReport(data);
+              toast({ tone: 'demo', title: t('Audience report downloaded'), description: t('CSV file made from sample data.') });
+            }}
+          >
+            {t('Export')}
+          </Button>
+          <Dropdown
+            label={t('More')}
+            trigger={({ open, toggle }) => (
+              <Button icon="more_horiz" onClick={toggle} aria-expanded={open} aria-haspopup="menu">
+                {t('More')}
+              </Button>
+            )}
+          >
+            {(close) => (
+              <>
+                <MenuItem
+                  icon="campaign"
+                  onClick={() => {
+                    close();
+                    navigate('/campaigns');
+                  }}
+                >
+                  {t('View campaigns')}
+                </MenuItem>
+                <MenuItem
+                  icon="person_add"
+                  onClick={() => {
+                    close();
+                    navigate('/leads');
+                  }}
+                >
+                  {t('View leads')}
+                </MenuItem>
+              </>
+            )}
+          </Dropdown>
+        </>
+      }
+    />
   );
 }

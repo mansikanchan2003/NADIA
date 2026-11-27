@@ -1,3 +1,4 @@
+import { msg } from '@/i18n/I18nContext';
 import type { Campaign, ContentItem, ContentType } from '@/types/domain';
 
 export type LibrarySortKey = 'title' | 'type' | 'campaign' | 'views' | 'reach' | 'likes' | 'comments' | 'shares' | 'saves' | 'engagement' | 'leads' | 'recent';
@@ -16,13 +17,13 @@ export interface LibraryFilters {
 export const initialFilters: LibraryFilters = { search: '', campaignId: 'all', type: 'all' };
 export const initialSort: LibrarySort = { key: 'views', direction: 'desc' };
 
-/** Options of the "Sort:" select in the filter toolbar (always descending). */
+/** Options of the "Sort" menu in the filter bar (always highest first). Labels are English keys: render with t(). */
 export const sortOptions: Array<{ value: LibrarySortKey; label: string }> = [
-  { value: 'views', label: 'Sort: Highest Views' },
-  { value: 'reach', label: 'Sort: Highest Reach' },
-  { value: 'engagement', label: 'Sort: Highest Engagement' },
-  { value: 'leads', label: 'Sort: Most Leads' },
-  { value: 'recent', label: 'Sort: Recent Date' },
+  { value: 'views', label: msg('Most views') },
+  { value: 'reach', label: msg('Most reach') },
+  { value: 'engagement', label: msg('Best engagement') },
+  { value: 'leads', label: msg('Most leads') },
+  { value: 'recent', label: msg('Newest') },
 ];
 
 export function sortValue(item: ContentItem, key: LibrarySortKey, campaignName: (id: string | null) => string): string | number {

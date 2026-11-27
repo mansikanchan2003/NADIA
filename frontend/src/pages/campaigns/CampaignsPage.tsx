@@ -1,38 +1,39 @@
 import { useMemo, useState } from 'react';
 import { useAppUi } from '@/app/AppUiContext';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { SearchInput, Select } from '@/components/ui/Controls';
 import { Icon } from '@/components/ui/Icon';
+import { EmptyState, ErrorState } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useQuery } from '@/hooks/useQuery';
 import { useTable } from '@/hooks/useTable';
-import { formatDateRange } from '@/lib/format';
+import { msg, useT } from '@/i18n/I18nContext';
+import { cn } from '@/lib/format';
 import { accountService } from '@/services/accounts';
 import { campaignService } from '@/services/campaigns';
-import { sessionWorkspace } from '@/services/workspace';
 import type { Campaign, CampaignObjective } from '@/types/domain';
 import { CampaignQuickViewDrawer } from '@/features/campaigns/CampaignQuickViewDrawer';
 import { CampaignsBulkBar } from '@/features/campaigns/CampaignsBulkBar';
 import { CampaignsKpiSkeleton, CampaignsKpiStrip } from '@/features/campaigns/CampaignsKpiStrip';
 import { CampaignStatusChips, type StatusFilter } from '@/features/campaigns/CampaignStatusChips';
 import { campaignSortAccessors, CampaignsTable, CampaignsTableSkeleton, type CampaignSortKey } from '@/features/campaigns/CampaignsTable';
-import { downloadCampaignsCsv, OBJECTIVES, STATUS_ORDER } from '@/features/campaigns/campaignUtils';
-import { campaignStatusLabel } from '@/components/ui/Badge';
+import { downloadCampaignsCsv, OBJECTIVE_LABEL, OBJECTIVES } from '@/features/campaigns/campaignUtils';
 import { EditCampaignModal } from '@/features/campaigns/EditCampaignModal';
 import { useCampaignActions } from '@/features/campaigns/useCampaignActions';
 
 const SORT_PRESETS: Array<{ key: CampaignSortKey; label: string }> = [
-  { key: 'reach', label: 'Sort: Highest Reach' },
-  { key: 'leads', label: 'Sort: Most Leads' },
-  { key: 'engagementRate', label: 'Sort: Highest Engagement' },
-  { key: 'created', label: 'Sort: Recently Created' },
+  { key: 'reach', label: msg('Most people reached') },
+  { key: 'leads', label: msg('Most leads') },
+  { key: 'engagementRate', label: msg('Most engagement') },
+  { key: 'created', label: msg('Newest first') },
 ];
 
-const selectCls = 'appearance-none font-medium';
-
+/** Campaigns list: four numbers, status pills + search, a short table and the quick-look drawer. */
 export default function CampaignsPage() {
-  useDocumentTitle('Campaigns');
+  const t = useT();
+  useDocumentTitle(t('Campaigns'));
   const toast = useToast();
   const { openCreateCampaign } = useAppUi();
   const campaignsQ = useQuery('campaigns:list', campaignService.list);
@@ -42,6 +43,7 @@ export default function CampaignsPage() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [objective, setObjective] = useState<'all' | CampaignObjective>('all');
   const [search, setSearch] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [drawerId, setDrawerId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
@@ -79,8 +81,8 @@ export default function CampaignsPage() {
   };
 
   const exportSelected = () => {
-    downloadCampaignsCsv(selectedCampaigns, 'instaboard-selected-campaigns-demo.csv');
-    toast({ tone: 'demo', title: `Exported ${selectedCampaigns.length} campaign${selectedCampaigns.length === 1 ? '' : 's'} to CSV`, description: 'Generated in your browser from demo data.' });
+    downloadCampaignsCsv(selectedCampaigns, 'socialboard-selected-campaigns-demo.csv');
+    toast({ tone: 'demo', title: t('Downloaded {count} campaigns as CSV', { count: selectedCampaigns.length }), description: t('Made in your browser from sample data.') });
   };
 
   const openEdit = (c: Campaign) => {
@@ -90,87 +92,79 @@ export default function CampaignsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header & Action Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-headline-lg text-headline-md md:text-headline-lg text-text-primary">Campaigns</h1>
-          <p className="font-body-md text-body-md text-text-secondary">Manage, monitor and analyze your Instagram campaigns.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-card border border-border-strong text-text-primary font-label-md text-label-md shadow-sm"
-            title="Reporting period (change it from the date range in the top bar)"
-          >
-            <Icon name="calendar_month" className="text-text-secondary text-[16px]" />
-            <span className="font-semibold">
-              {formatDateRange(sessionWorkspace.reportingPeriod.start, sessionWorkspace.reportingPeriod.end)}, {sessionWorkspace.reportingPeriod.end.slice(0, 4)}
-            </span>
-          </div>
-          <Select aria-label="Filter by objective" value={objective} onChange={(e) => setObjective(e.target.value as typeof objective)} className={selectCls}>
-            <option value="all">All Objectives</option>
-            {OBJECTIVES.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-          </Select>
-          <Select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} className={selectCls}>
-            <option value="all">All Statuses</option>
-            {STATUS_ORDER.map((s) => (
-              <option key={s} value={s}>
-                {campaignStatusLabel(s)}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Sort campaigns"
-            value={sortPreset}
-            onChange={(e) => {
-              const key = e.target.value as CampaignSortKey;
-              if (table.sort?.key === key && table.sort.direction === 'asc') table.toggleSort(key);
-              else if (table.sort?.key !== key) table.toggleSort(key);
-            }}
-            className={selectCls}
-          >
-            {sortPreset === '' && (
-              <option value="" disabled>
-                Sort: Custom (column)
-              </option>
-            )}
-            {SORT_PRESETS.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.label}
-              </option>
-            ))}
-          </Select>
-          <Button variant="primary" size="md" icon="add" onClick={openCreateCampaign} className="font-headline-sm">
-            New Campaign
+      <PageHeader
+        title={t('Campaigns')}
+        description={t('All your Instagram campaigns in one place.')}
+        actions={
+          <Button variant="primary" size="md" icon="add" onClick={openCreateCampaign}>
+            {t('New campaign')}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      {campaignsQ.status === 'loading' || overviewQ.status === 'loading' ? (
-        <CampaignsKpiSkeleton />
-      ) : (
-        <CampaignsKpiStrip campaigns={all} overview={overviewQ.data} />
-      )}
+      {campaignsQ.status === 'loading' || overviewQ.status === 'loading' ? <CampaignsKpiSkeleton /> : <CampaignsKpiStrip campaigns={all} overview={overviewQ.data} />}
 
-      {/* Status chips + search */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-border-strong pb-3">
-        <CampaignStatusChips campaigns={all} value={status} onChange={setStatus} />
-        <div className="flex items-center gap-3">
-          <span className="hidden xl:flex items-center gap-1.5 text-text-secondary text-xs whitespace-nowrap">
-            <Icon name="filter_list" className="text-[15px]" />
-            Showing <strong className="tnum">{filtered.length}</strong> of <strong className="tnum">{all.length}</strong>
-          </span>
-          <SearchInput
-            aria-label="Search campaigns by name, code or hashtag"
-            placeholder="Search name, ID or hashtag…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            containerClassName="w-full lg:w-64"
-          />
+      <div className="space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <CampaignStatusChips campaigns={all} value={status} onChange={setStatus} />
+          <div className="flex items-center gap-2">
+            <SearchInput
+              aria-label={t('Search campaigns')}
+              placeholder={t('Search by name or hashtag…')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              containerClassName="w-full lg:w-64"
+            />
+            <Button
+              size="md"
+              icon="tune"
+              onClick={() => setShowFilters((f) => !f)}
+              aria-expanded={showFilters}
+              className={cn(objective !== 'all' && 'border-primary-container')}
+            >
+              {t('Filters')}
+            </Button>
+          </div>
         </div>
+        {showFilters && (
+          <div className="flex flex-wrap items-center gap-2.5 p-3 rounded-xl bg-surface-card border border-border-strong">
+            <Select aria-label={t('Filter by goal')} value={objective} onChange={(e) => setObjective(e.target.value as typeof objective)} className="appearance-none font-medium">
+              <option value="all">{t('All goals')}</option>
+              {OBJECTIVES.map((o) => (
+                <option key={o} value={o}>
+                  {t(OBJECTIVE_LABEL[o])}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label={t('Sort campaigns')}
+              value={sortPreset}
+              onChange={(e) => {
+                const key = e.target.value as CampaignSortKey;
+                if (table.sort?.key === key && table.sort.direction === 'asc') table.toggleSort(key);
+                else if (table.sort?.key !== key) table.toggleSort(key);
+              }}
+              className="appearance-none font-medium"
+            >
+              {sortPreset === '' && (
+                <option value="" disabled>
+                  {t('Sorted by column')}
+                </option>
+              )}
+              {SORT_PRESETS.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {t(p.label)}
+                </option>
+              ))}
+            </Select>
+            {filtersActive && (
+              <button type="button" onClick={clearFilters} className="text-label-md font-semibold text-text-secondary hover:text-text-primary flex items-center gap-1 ml-auto">
+                <Icon name="filter_alt_off" className="text-[1rem]" />
+                {t('Clear filters')}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {selectedCampaigns.length > 0 && (
@@ -187,40 +181,25 @@ export default function CampaignsPage() {
       {campaignsQ.status === 'loading' ? (
         <CampaignsTableSkeleton />
       ) : campaignsQ.status === 'error' ? (
-        <div className="p-4 rounded-lg bg-error-container/40 border border-error/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3" role="alert">
-          <div className="flex items-center gap-3">
-            <Icon name="error" className="text-error text-2xl" />
-            <div>
-              <div className="font-headline-sm text-headline-sm text-error font-bold">Failed to load campaigns</div>
-              <div className="font-body-sm text-body-sm text-text-secondary">{campaignsQ.error?.message ?? 'Something went wrong while loading campaigns.'}</div>
-            </div>
-          </div>
-          <Button size="sm" icon="refresh" onClick={campaignsQ.refetch} className="bg-error text-white border-error hover:bg-error/90 hover:border-error">
-            Retry
-          </Button>
-        </div>
+        <ErrorState title={msg('Could not load campaigns')} error={campaignsQ.error} onRetry={campaignsQ.refetch} />
       ) : filtered.length === 0 ? (
-        <div className="bg-surface-card rounded-lg border border-border-strong p-12 text-center flex flex-col items-center justify-center space-y-3 shadow-sm">
-          <div className="h-14 w-14 rounded-full bg-surface-canvas border border-border-strong flex items-center justify-center text-text-tertiary">
-            <Icon name="campaign" className="text-3xl" />
-          </div>
-          <div className="space-y-1">
-            <h3 className="font-headline-md text-headline-md text-text-primary">No campaigns found</h3>
-            <p className="font-body-md text-body-md text-text-secondary max-w-sm">
-              {filtersActive ? 'No Instagram campaigns match your current filters. Try adjusting the status chips or search.' : 'Create your first campaign to start tracking it here.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
-            {filtersActive && (
-              <Button size="md" icon="filter_alt_off" onClick={clearFilters}>
-                Clear filters
+        <EmptyState
+          icon="campaign"
+          title={filtersActive ? t('No matching campaigns') : t('No campaigns yet')}
+          description={filtersActive ? t('Try another status or search.') : t('Create your first campaign to track it here.')}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {filtersActive && (
+                <Button size="md" icon="filter_alt_off" onClick={clearFilters}>
+                  {t('Clear filters')}
+                </Button>
+              )}
+              <Button variant="primary" size="md" icon="add" onClick={openCreateCampaign}>
+                {t('New campaign')}
               </Button>
-            )}
-            <Button variant="primary" size="md" icon="add" onClick={openCreateCampaign}>
-              New Campaign
-            </Button>
-          </div>
-        </div>
+            </div>
+          }
+        />
       ) : (
         <CampaignsTable
           table={table}

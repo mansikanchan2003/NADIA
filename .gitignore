@@ -47,3 +47,6 @@ backend/evaluation/results/
 # Deployment secrets and local backups
 deploy/.env.production
 backups/
+
+# AdMarketer reference data from the handover (Eko internal: CSP locations, ad targeting, creatives). Never commit.
+backend/.data/

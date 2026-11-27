@@ -40,7 +40,7 @@ class TeamMemberOut(ApiModel):
     role: str
     access: Literal["Owner", "Admin", "Editor", "Viewer"]
     avatar_url: str | None = None
-    status: Literal["active", "invited", "suspended"]
+    status: Literal["active", "invited", "suspended", "pending"]
     last_active: str
 
 
@@ -209,7 +209,8 @@ LeadSourceLiteral = Literal["comment", "dm", "bio_link", "profile_visit"]
 
 
 class LeadOut(ApiModel):
-    __omit_if_none__ = optional("phone_masked", "notes", "source_comment_id")
+    __omit_if_none__ = optional("phone_masked", "notes", "source_comment_id", "pincode", "education_answer", "education_level", "education_ok",
+                                "can_invest", "esaf_response", "qualification_status", "sbi_reasons")
     id: str
     name: str
     handle: str
@@ -224,6 +225,15 @@ class LeadOut(ApiModel):
     phone_masked: str | None = None
     notes: str | None = None
     source_comment_id: str | None = None
+    # Qualification (rules of 2026-11-18): absent until staff record one of the inputs.
+    pincode: str | None = None
+    education_answer: str | None = None
+    education_level: str | None = None
+    education_ok: bool | None = None
+    can_invest: bool | None = None
+    esaf_response: Literal["yes", "no"] | None = None
+    qualification_status: Literal["sbi_strong", "esaf_strong", "esaf_pitch", "needs_info", "not_qualified"] | None = None
+    sbi_reasons: list[str] | None = None
 
 
 class LeadCreateResultOut(ApiModel):

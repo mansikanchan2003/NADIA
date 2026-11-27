@@ -22,16 +22,16 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_USER: instaboard
+          POSTGRES_USER: socialboard
           POSTGRES_PASSWORD: ci-only-not-a-secret
-          POSTGRES_DB: instaboard
+          POSTGRES_DB: socialboard
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U instaboard -d instaboard" --health-interval 5s --health-timeout 3s --health-retries 20
+          --health-cmd "pg_isready -U socialboard -d socialboard" --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       APP_ENV: test
-      DATABASE_URL: postgresql+psycopg://instaboard:ci-only-not-a-secret@localhost:5432/instaboard
-      TEST_DATABASE_URL: postgresql+psycopg://instaboard:ci-only-not-a-secret@localhost:5432/instaboard_test
+      DATABASE_URL: postgresql+psycopg://socialboard:ci-only-not-a-secret@localhost:5432/socialboard
+      TEST_DATABASE_URL: postgresql+psycopg://socialboard:ci-only-not-a-secret@localhost:5432/socialboard_test
     defaults:
       run:
         working-directory: backend
@@ -46,7 +46,7 @@ jobs:
       - name: Lint (ruff — correctness rules)
         run: ruff check .
       - name: Create test database
-        run: PGPASSWORD=ci-only-not-a-secret psql -h localhost -U instaboard -d instaboard -c "CREATE DATABASE instaboard_test"
+        run: PGPASSWORD=ci-only-not-a-secret psql -h localhost -U socialboard -d socialboard -c "CREATE DATABASE socialboard_test"
       - name: Migrations apply cleanly from an empty database
         run: alembic upgrade head
       - name: Models and migrations have not drifted
@@ -81,9 +81,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build backend image
-        run: docker build -t instaboard-backend:ci ./backend
+        run: docker build -t socialboard-backend:ci ./backend
       - name: Build web image
-        run: docker build -t instaboard-web:ci ./frontend
+        run: docker build -t socialboard-web:ci ./frontend
       - name: Validate production Compose file (with dummy values)
         run: |
           cp deploy/env.production.example deploy/.env.production
@@ -91,8 +91,8 @@ jobs:
           docker compose -f docker-compose.prod.yml --env-file deploy/.env.production config --quiet
       - name: Images run as non-root
         run: |
-          test "$(docker run --rm --entrypoint id instaboard-backend:ci -u)" != "0"
-          test "$(docker run --rm --entrypoint id instaboard-web:ci -u)" != "0"
+          test "$(docker run --rm --entrypoint id socialboard-backend:ci -u)" != "0"
+          test "$(docker run --rm --entrypoint id socialboard-web:ci -u)" != "0"
 
   security:
     name: Dependency and secret scanning

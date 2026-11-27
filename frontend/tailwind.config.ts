@@ -1,134 +1,207 @@
 import type { Config } from 'tailwindcss';
+import defaultColors from 'tailwindcss/colors';
 import forms from '@tailwindcss/forms';
 import containerQueries from '@tailwindcss/container-queries';
 
 /**
- * Mirrors the Tailwind config embedded in every Google Stitch export
- * (design-reference/stitch_eko_instaboard_platform_ui/<screen>/code.html) so exported
- * class names render identically. Token values come from DESIGN.md.
+ * Eko / AutoGMap brand (brand-kit/BRAND_REFERENCE.md). Every colour resolves to a CSS variable defined in
+ * src/styles/theme.css (copied unchanged from the brand kit), so dark (default) and light (<html data-theme="light">)
+ * both come from that one file — no hex values are typed here.
  *
- * Note: the export intentionally overrides the radius scale
- * (DEFAULT 2px, lg 4px, xl 8px, full 12px). Keep it — the screens depend on it.
+ * - The Stitch-era token names used across the components (surface-card, text-secondary, status-active …) are kept
+ *   and pointed at the matching --app-* / --eko-* semantic tokens.
+ * - theme.css's Tailwind layer is written for Tailwind v4. This project is on v3, so the same behaviour is
+ *   reproduced here: slate/sky/emerald/rose/amber/purple read theme.css's light-mode --color-<name>-<step> overrides
+ *   and fall back to Tailwind's default palette, which is what dark mode uses ("Dark uses Tailwind's default colours
+ *   untouched"). Other palettes (red, blue, indigo, gray …) are deliberately not available.
  */
-const sans = (family: string) => [`"${family} Variable"`, `"${family}"`, 'ui-sans-serif', 'system-ui', 'sans-serif'];
+
+/** A colour from a CSS variable that still honours Tailwind opacity modifiers (bg-x/40). */
+const token = (cssVar: string, fallback?: string, strength = 1) => {
+  const ref = fallback ? `var(${cssVar}, ${fallback})` : `var(${cssVar})`;
+  return `color-mix(in srgb, ${ref} calc(<alpha-value> * ${strength * 100}%), transparent)`;
+};
+
+type Palette = 'slate' | 'sky' | 'emerald' | 'rose' | 'amber' | 'purple';
+const palette = (name: Palette) =>
+  Object.fromEntries(Object.entries(defaultColors[name]).map(([step, hex]) => [step, token(`--color-${name}-${step}`, hex)]));
+/** A palette step at a fixed tint, e.g. the 40% chip washes of section 4 (bg-sky-900/40) as a single token. */
+const tint = (name: Palette, step: keyof (typeof defaultColors)['slate'], strength: number) =>
+  token(`--color-${name}-${step}`, defaultColors[name][step], strength);
+
+const app = {
+  bg: token('--app-bg'),
+  surface: token('--app-surface'),
+  surface2: token('--app-surface-2'),
+  border: token('--app-border'),
+  borderStrong: token('--app-border-strong'),
+  text: token('--app-text'),
+  text2: token('--app-text-2'),
+  muted: token('--app-muted'),
+  subtle: token('--app-subtle'),
+  primary: token('--app-primary'),
+  primaryHover: token('--app-primary-hover'),
+  primaryText: token('--app-primary-text'),
+  link: token('--app-link'),
+  success: token('--app-success'),
+  successBg: token('--app-success-bg'),
+  successSolid: token('--app-success-solid'),
+  warning: token('--app-warning'),
+  warningBg: token('--app-warning-bg'),
+  danger: token('--app-danger'),
+  dangerBg: token('--app-danger-bg'),
+  gold: token('--eko-gold'),
+  goldHover: token('--eko-gold-hover'),
+};
+const ai = { accent: palette('purple')['400'], subtle: tint('purple', '900', 0.4), border: palette('purple')['800'] };
+const info = { subtle: tint('sky', '900', 0.4), border: palette('sky')['800'] };
+
+const font = (cssVar: string) => [`var(${cssVar})`];
+const rem = (px: number) => `${px / 16}rem`;
 
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
-  darkMode: 'class',
+  darkMode: ['selector', '[data-theme="dark"]'],
   theme: {
+    colors: {
+      transparent: 'transparent',
+      current: 'currentColor',
+      inherit: 'inherit',
+      white: app.primaryText,
+      slate: palette('slate'),
+      sky: palette('sky'),
+      emerald: palette('emerald'),
+      rose: palette('rose'),
+      amber: palette('amber'),
+      purple: palette('purple'),
+
+      // Brand (same in both themes)
+      gold: app.gold,
+      'gold-hover': app.goldHover,
+      teal: token('--eko-teal'),
+      navy: token('--eko-navy'),
+
+      // Semantic tokens under the component class names
+      background: app.bg,
+      surface: app.bg,
+      'surface-bright': app.bg,
+      'surface-canvas': app.bg,
+      'surface-card': app.surface,
+      'surface-container-lowest': app.surface,
+      'surface-card-subtle': app.surface2,
+      'surface-container-low': app.surface2,
+      'surface-container': app.surface2,
+      'surface-container-high': app.surface2,
+      'surface-container-highest': app.surface2,
+      'surface-variant': app.surface2,
+      'surface-dim': app.surface2,
+      'secondary-container': app.surface2,
+      'secondary-fixed': app.surface2,
+      'primary-fixed': app.surface2,
+      'border-subtle': app.border,
+      'border-strong': app.border,
+      'border-input': app.borderStrong,
+      outline: app.borderStrong,
+      'outline-variant': app.borderStrong,
+      'border-focused': app.gold,
+
+      'text-primary': app.text,
+      'on-surface': app.text,
+      'on-background': app.text,
+      'text-secondary': app.text2,
+      'on-surface-variant': app.text2,
+      'on-secondary-container': app.text2,
+      secondary: app.text2,
+      'text-tertiary': app.muted,
+      'text-subtle': app.subtle,
+
+      primary: app.link,
+      'surface-tint': app.link,
+      tertiary: app.link,
+      'tertiary-fixed': info.subtle,
+      'primary-container': app.primary,
+      'brand-primary-hover': app.primaryHover,
+      'on-primary': app.primaryText,
+      'on-primary-container': app.primaryText,
+      'on-primary-fixed': app.text,
+
+      'status-active': app.success,
+      'status-active-subtle': app.successBg,
+      'status-active-solid': app.successSolid,
+      'status-paused': app.warning,
+      'status-paused-subtle': app.warningBg,
+      'status-completed': app.link,
+      'status-completed-subtle': info.subtle,
+      'status-completed-border': info.border,
+      'status-draft': app.muted,
+      'status-draft-subtle': app.surface2,
+      error: app.danger,
+      'error-container': app.dangerBg,
+      'on-error-container': app.danger,
+      'on-error': app.primaryText,
+
+      'ai-accent': ai.accent,
+      'ai-subtle': ai.subtle,
+      'ai-border': ai.border,
+    },
+    // "primary-container" was the gold brand fill in the Stitch design. As a fill it is now the primary action
+    // colour; as an outline, ring or accent text it is the Eko gold accent (active state, focus, highlights).
     extend: {
-      colors: {
-        'status-active': '#10B981',
-        'on-primary-fixed': '#291800',
-        outline: '#857462',
-        'surface-variant': '#d3e4fe',
-        'border-subtle': '#F1F5F9',
-        'primary-fixed-dim': '#ffb955',
-        'status-draft-subtle': '#F1F5F9',
-        tertiary: '#006398',
-        'ai-border': '#C7D2FE',
-        'status-draft': '#64748B',
-        'surface-bright': '#f8f9ff',
-        'text-tertiary': '#94A3B8',
-        'border-focused': '#0F172A',
-        'on-primary-fixed-variant': '#633f00',
-        'ai-accent': '#6366F1',
-        'on-error-container': '#93000a',
-        'surface-card-subtle': '#F1F5F9',
-        background: '#f8f9ff',
-        'surface-card': '#FFFFFF',
-        'on-primary': '#ffffff',
-        'status-paused-subtle': '#FFFBEB',
-        'secondary-container': '#dae2fd',
-        'surface-canvas': '#F8FAFC',
-        'on-primary-container': '#644000',
-        'on-secondary-container': '#5c647a',
-        'on-background': '#0b1c30',
-        'inverse-primary': '#ffb955',
-        'tertiary-fixed-dim': '#93ccff',
-        'text-secondary': '#475569',
-        'error-container': '#ffdad6',
-        'primary-container': '#f5a623',
-        'status-completed-subtle': '#F0F9FF',
-        'surface-container': '#e5eeff',
-        'secondary-fixed': '#dae2fd',
-        'on-surface': '#0b1c30',
-        'surface-dim': '#cbdbf5',
-        'text-primary': '#0F172A',
-        'tertiary-container': '#6abdff',
-        'status-completed': '#0284C7',
-        'on-secondary': '#ffffff',
-        'border-strong': '#E2E8F0',
-        'tertiary-fixed': '#cce5ff',
-        'surface-container-highest': '#d3e4fe',
-        'on-secondary-fixed': '#131b2e',
-        'on-secondary-fixed-variant': '#3f465c',
-        secondary: '#565e74',
-        'on-tertiary-fixed-variant': '#004b73',
-        'brand-primary-hover': '#D97706',
-        'surface-container-high': '#dce9ff',
-        surface: '#f8f9ff',
-        'ai-subtle': '#EEF2FF',
-        error: '#ba1a1a',
-        'inverse-surface': '#213145',
-        'secondary-fixed-dim': '#bec6e0',
-        'on-tertiary': '#ffffff',
-        'on-tertiary-container': '#004b74',
-        'surface-container-low': '#eff4ff',
-        'primary-fixed': '#ffddb4',
-        'status-paused': '#F59E0B',
-        'outline-variant': '#d7c3ae',
-        'status-active-subtle': '#ECFDF5',
-        'inverse-on-surface': '#eaf1ff',
-        primary: '#835500',
-        'on-tertiary-fixed': '#001d31',
-        'surface-tint': '#835500',
-        'surface-container-lowest': '#ffffff',
-        'on-surface-variant': '#524534',
-        'on-error': '#ffffff',
-      },
+      borderColor: { 'primary-container': app.gold },
+      ringColor: { 'primary-container': app.gold },
+      outlineColor: { 'primary-container': app.gold },
+      textColor: { 'primary-container': app.link },
       borderRadius: {
-        DEFAULT: '0.125rem',
-        lg: '0.25rem',
-        xl: '0.5rem',
+        DEFAULT: 'var(--app-radius-sm)',
+        lg: 'var(--app-radius)',
+        xl: 'var(--app-radius)',
+        // Kept from the Stitch export (pills and avatars); the brand reference does not cover it.
         full: '0.75rem',
       },
       fontFamily: {
-        sans: sans('Inter'),
-        'label-code': sans('Inter'),
-        'body-sm': sans('Inter'),
-        'display-hero-mobile': sans('Plus Jakarta Sans'),
-        'display-hero': sans('Plus Jakarta Sans'),
-        'headline-lg': sans('Plus Jakarta Sans'),
-        'label-sm': sans('Inter'),
-        'metric-stat-sm': sans('Inter'),
-        'body-lg': sans('Inter'),
-        'metric-stat-lg': sans('Inter'),
-        'headline-sm': sans('Plus Jakarta Sans'),
-        'label-md': sans('Inter'),
-        'body-md': sans('Inter'),
-        'headline-md': sans('Plus Jakarta Sans'),
+        sans: font('--font-sans'),
+        heading: font('--font-heading'),
+        mono: font('--font-mono'),
+        'body-sm': font('--font-sans'),
+        'body-md': font('--font-sans'),
+        'body-lg': font('--font-sans'),
+        'label-sm': font('--font-sans'),
+        'label-md': font('--font-sans'),
+        'label-code': font('--font-mono'),
+        'metric-stat-sm': font('--font-mono'),
+        'metric-stat-lg': font('--font-mono'),
+        'display-hero-mobile': font('--font-heading'),
+        'display-hero': font('--font-heading'),
+        'headline-lg': font('--font-heading'),
+        'headline-md': font('--font-heading'),
+        'headline-sm': font('--font-heading'),
       },
+      // Same steps as before, in rem so they follow the 17px root.
       fontSize: {
-        'label-code': ['10px', { lineHeight: '12px', letterSpacing: '0.06em', fontWeight: '700' }],
-        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
-        'display-hero-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '800' }],
-        'display-hero': ['36px', { lineHeight: '44px', letterSpacing: '-0.03em', fontWeight: '800' }],
-        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.02em', fontWeight: '700' }],
-        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.04em', fontWeight: '600' }],
-        'metric-stat-sm': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
-        'body-lg': ['15px', { lineHeight: '22px', fontWeight: '400' }],
-        'metric-stat-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.025em', fontWeight: '700' }],
-        'headline-sm': ['16px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
-        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
-        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
-        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'label-code': [rem(10), { lineHeight: rem(12), letterSpacing: '0.06em', fontWeight: '700' }],
+        'body-sm': [rem(12), { lineHeight: rem(16), fontWeight: '400' }],
+        'display-hero-mobile': [rem(28), { lineHeight: rem(36), letterSpacing: '-0.02em', fontWeight: '800' }],
+        'display-hero': [rem(36), { lineHeight: rem(44), letterSpacing: '-0.03em', fontWeight: '800' }],
+        'headline-lg': [rem(24), { lineHeight: rem(32), letterSpacing: '-0.02em', fontWeight: '700' }],
+        'label-sm': [rem(11), { lineHeight: rem(14), letterSpacing: '0.04em', fontWeight: '600' }],
+        'metric-stat-sm': [rem(22), { lineHeight: rem(28), letterSpacing: '-0.015em', fontWeight: '600' }],
+        'body-lg': [rem(15), { lineHeight: rem(22), fontWeight: '400' }],
+        'metric-stat-lg': [rem(32), { lineHeight: rem(38), letterSpacing: '-0.025em', fontWeight: '700' }],
+        'headline-sm': [rem(16), { lineHeight: rem(24), letterSpacing: '-0.01em', fontWeight: '600' }],
+        'label-md': [rem(13), { lineHeight: rem(18), fontWeight: '500' }],
+        'body-md': [rem(14), { lineHeight: rem(20), fontWeight: '400' }],
+        'headline-md': [rem(20), { lineHeight: rem(28), letterSpacing: '-0.015em', fontWeight: '700' }],
       },
+      // The reference allows one elevation: --app-shadow-card (none in dark, a hairline in light).
       boxShadow: {
-        xs: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
-        card: '0 1px 3px 0 rgba(15, 23, 42, 0.04)',
-        flyout: '0 4px 16px -2px rgba(15, 23, 42, 0.08)',
-        modal: '0 20px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08)',
+        xs: 'var(--app-shadow-card)',
+        sm: 'var(--app-shadow-card)',
+        card: 'var(--app-shadow-card)',
+        flyout: 'var(--app-shadow-card)',
+        modal: 'var(--app-shadow-card)',
+        lg: 'var(--app-shadow-card)',
+        xl: 'var(--app-shadow-card)',
+        '2xl': 'var(--app-shadow-card)',
       },
       backdropBlur: {
         xs: '2px',

@@ -18,6 +18,9 @@ class Lead(WorkspaceOwned, TimestampMixin, DemoMixin, Base):
         CheckConstraint("score >= 0 AND score <= 100", name="score_range"),
         # One lead per Instagram handle per workspace, case-insensitively (comment → lead de-duplicates on this).
         Index("uq_leads_workspace_handle_lower", "workspace_id", text("lower(handle)"), unique=True),
+        CheckConstraint("esaf_response IS NULL OR esaf_response IN ('yes', 'no')", name="esaf_values"),
+        CheckConstraint("qualification_status IS NULL OR qualification_status IN "
+                        "('sbi_strong', 'esaf_strong', 'esaf_pitch', 'needs_info', 'not_qualified')", name="qualification_values"),
     )
 
     id: Mapped[str] = mapped_column(String(80), primary_key=True)
@@ -36,6 +39,16 @@ class Lead(WorkspaceOwned, TimestampMixin, DemoMixin, Base):
     # The comment this lead was converted from (unique → a retried conversion cannot create a second lead).
     source_comment_id: Mapped[str | None] = mapped_column(ForeignKey("comments.id", ondelete="SET NULL", use_alter=True), unique=True)
     position: Mapped[int] = mapped_column(Integer, server_default="0")
+    # Qualification (rules of 2026-11-18, app.services.qualification). NULL until staff record any input; the
+    # status is recomputed on every update. Pincode match = SBI service pincodes (ads targeting + CSP villages).
+    pincode: Mapped[str | None] = mapped_column(String(6))
+    pincode_match: Mapped[bool | None] = mapped_column(Boolean)
+    education_answer: Mapped[str | None] = mapped_column(String(200))
+    education_level: Mapped[str | None] = mapped_column(String(32))
+    education_ok: Mapped[bool | None] = mapped_column(Boolean)
+    can_invest: Mapped[bool | None] = mapped_column(Boolean)
+    esaf_response: Mapped[str | None] = mapped_column(String(3))
+    qualification_status: Mapped[str | None] = mapped_column(String(16))
 
 
 class Comment(WorkspaceOwned, TimestampMixin, DemoMixin, Base):

@@ -13,7 +13,7 @@ from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_valid
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-logger = logging.getLogger("instaboard.config")
+logger = logging.getLogger("socialboard.config")
 
 INSTAGRAM_REQUIRED_ENV = (
     "INSTAGRAM_APP_ID",
@@ -24,6 +24,9 @@ INSTAGRAM_REQUIRED_ENV = (
 )
 # Read-only Instagram Login scopes this phase may request (publishing / messaging need separate reviews).
 INSTAGRAM_READ_SCOPES = frozenset({"instagram_business_basic", "instagram_business_manage_insights", "instagram_business_manage_comments"})
+# Unified login: permissions are chosen in the dashboard configuration (not requested in the URL). These are the
+# read permissions SocialBoard uses; Meta's configuration may add more (e.g. instagram_manage_messages), unused here.
+INSTAGRAM_UNIFIED_READ_SCOPES = ("instagram_basic", "instagram_manage_insights", "instagram_manage_comments")
 
 # Values that must never be used as a real signing secret.
 _PLACEHOLDER_MARKERS = ("change-me", "changeme", "placeholder", "example", "secret", "password")
@@ -32,7 +35,7 @@ _PLACEHOLDER_MARKERS = ("change-me", "changeme", "placeholder", "example", "secr
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "Eko InstaBoard API"
+    app_name: str = "Eko SocialBoard API"
     app_env: Literal["development", "test", "production"] = "development"
 
     # Required — there is deliberately no default connection string.
@@ -54,7 +57,7 @@ class Settings(BaseSettings):
     # HMAC key for CSRF tokens and invitation tokens. REQUIRED in production (>= 32 random chars).
     # In development/test an ephemeral random key is generated when unset (sessions then end on restart).
     secret_key: SecretStr | None = None
-    session_cookie_name: str = "instaboard_session"
+    session_cookie_name: str = "socialboard_session"
     # Sliding inactivity timeout, renewed on every authenticated request…
     session_idle_minutes: int = Field(default=120, ge=5, le=24 * 60)
     # …up to this absolute lifetime, after which the user must log in again.
@@ -71,20 +74,36 @@ class Settings(BaseSettings):
     login_window_seconds: int = Field(default=900, ge=10)
     auth_requests_per_minute_per_ip: int = Field(default=30, ge=1)
     min_password_length: int = Field(default=12, ge=8, le=128)
+    # Only these email domains may sign up, sign in or be invited (comma-separated; empty = any domain).
+    allowed_email_domains: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["eko.co.in"])
+    # Public self sign-up. New accounts wait as "pending" until a workspace Owner/Admin approves them, because
+    # there is no email verification: anyone could otherwise claim any address on an allowed domain.
+    signup_enabled: bool = True
+    # Workspace that sign-ups request access to. Unset = the only workspace, if exactly one exists.
+    signup_workspace_id: str | None = None
 
-    # --- Instagram API with Instagram Login (Phase 5) ---------------------------------------
+    # --- Instagram integration (Phase 5) -----------------------------------------------------
     # The integration is enabled only when every required value below is set; with none of them set it
     # is cleanly disabled (demo data keeps working). A partial configuration is a startup error.
-    # IDs come from App Dashboard > Instagram > API setup with Instagram login > Business login settings
-    # (the *Instagram* app ID/secret, which differ from the Meta app ID/secret).
+    #
+    # Two Meta login setups are supported:
+    # * "Unified login" (Instagram API with Unified login) — the only setup Meta offers to apps created since
+    #   late 2026. Selected by setting INSTAGRAM_CONFIG_ID. INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET are then the
+    #   *Meta* app ID/secret (App settings > Basic) and the config ID comes from Use cases > Manage messaging &
+    #   content on Instagram > Customize > API setup with Unified login. Calls go to graph.facebook.com.
+    # * "Instagram login" (legacy, older apps only) — INSTAGRAM_CONFIG_ID unset; the *Instagram* app ID/secret from
+    #   API setup with Instagram login > Business login settings. Calls go to graph.instagram.com.
     instagram_app_id: str | None = None
     instagram_app_secret: SecretStr | None = None
-    # Must exactly match a "Valid OAuth Redirect URI" in Business login settings; points at this API:
-    #   http://localhost:8100/api/v1/integrations/instagram/callback  (https:// is required outside localhost)
+    # Facebook Login for Business configuration ID (digits). Set = Unified login.
+    instagram_config_id: str | None = None
+    # Must exactly match the redirect URL saved in the dashboard; points at this API:
+    #   https://<api-host>/api/v1/integrations/instagram/callback  (Meta requires https; localhost only for the legacy setup)
     instagram_redirect_uri: str | None = None
-    # Graph API version for graph.instagram.com calls, e.g. "v26.0". Deliberately no default (verify in Meta's changelog).
+    # Graph API version for Graph calls, e.g. "v26.0". Deliberately no default (verify in Meta's changelog).
     instagram_graph_api_version: str | None = None
-    # Read-only scopes requested at login. instagram_business_basic is mandatory; insights and comments are optional.
+    # Legacy Instagram-login setup only: read-only scopes requested at login. instagram_business_basic is mandatory.
+    # (Unified login ignores this — permissions are part of the dashboard configuration.)
     instagram_oauth_scopes: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["instagram_business_basic", "instagram_business_manage_insights"]
     )
@@ -155,7 +174,81 @@ class Settings(BaseSettings):
     # Daily scheduled insight generation per workspace (only when AI is enabled and the worker/beat run).
     ai_scheduled_insights_enabled: bool = False
 
-    @field_validator("secret_key", "cookie_domain", "redis_url", "ai_model", "ai_api_key", "ai_base_url", "instagram_app_id", "instagram_app_secret", "instagram_redirect_uri",
+    # --- Ads module (Meta Marketing API; port of AdMarketer) ---------------------------------
+    # Without META_ADS_ACCESS_TOKEN the module is cleanly "not configured": empty lists, configured:false, sync refused.
+    # System User token recommended: ads_read + leads_retrieval (ads_management only for Ad Studio live publishing).
+    meta_ads_access_token: SecretStr | None = None
+    meta_ads_api_version: str = "v26.0"
+    # Limit the pull to these ad accounts (act_… ids, comma-separated). Empty = every account the token can read.
+    meta_ads_account_ids: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    meta_ads_publish_account_id: str | None = None   # act_… used by Ad Studio for new ads
+    meta_ads_page_id: str | None = None              # Page that publishes Ad Studio ads
+    meta_ads_pixel_id: str | None = None
+    # Workspace that owns the ads data. Unset = the only workspace, if exactly one exists (else sync refuses).
+    meta_ads_workspace_id: str | None = None
+    meta_ads_sync_interval_minutes: int = Field(default=60, ge=5, le=7 * 24 * 60)
+    meta_ads_http_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+    meta_ads_max_concurrency: int = Field(default=6, ge=1, le=32)
+    # Lead-form screening questions are found by these (lower-case) substrings of the question label.
+    ads_investment_question_marker: str = "invest minimum"
+    ads_franchise_question_marker: str = "franchise background"  # display only (not part of qualification)
+    # Qualification rules of 2026-11-18: highest-education question ("qualification" also matches) and ESAF question.
+    ads_education_question_marker: str = "education"
+    ads_esaf_question_marker: str = "esaf"
+    # Eko signup admin API (website signups). No default address on purpose.
+    eko_signup_admin_base_url: str | None = None
+    eko_signup_admin_user: str | None = None
+    eko_signup_admin_password: SecretStr | None = None
+    eko_signup_admin_verify_tls: bool = True
+    # Ad Studio background pictures: "none" (default) or "pollinations" (free third-party service; off unless enabled).
+    ad_studio_image_provider: Literal["none", "pollinations"] = "none"
+
+    @field_validator("meta_ads_access_token", "meta_ads_publish_account_id", "meta_ads_page_id", "meta_ads_pixel_id", "meta_ads_workspace_id",
+                     "eko_signup_admin_base_url", "eko_signup_admin_user", "eko_signup_admin_password", mode="before")
+    @classmethod
+    def _ads_blank_is_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("meta_ads_account_ids", mode="before")
+    @classmethod
+    def _split_ad_accounts(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.split(",")
+        if isinstance(value, list):
+            ids = [str(v).strip() for v in value if str(v).strip()]
+            return [i if i.startswith("act_") else f"act_{i}" for i in ids]
+        return value
+
+    @field_validator("meta_ads_api_version")
+    @classmethod
+    def _ads_api_version(cls, value: str) -> str:
+        if not re.fullmatch(r"v\d{1,3}\.\d", value):
+            raise ValueError("META_ADS_API_VERSION must look like v26.0")
+        return value
+
+    @field_validator("ads_investment_question_marker", "ads_franchise_question_marker", "ads_education_question_marker", "ads_esaf_question_marker")
+    @classmethod
+    def _marker_lower(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("ADS_*_QUESTION_MARKER must not be empty")
+        return value.strip().lower()
+
+    @property
+    def meta_ads_configured(self) -> bool:
+        return self.meta_ads_access_token is not None
+
+    @property
+    def ads_signups_configured(self) -> bool:
+        return bool(self.eko_signup_admin_base_url and self.eko_signup_admin_user and self.eko_signup_admin_password)
+
+    @property
+    def ad_studio_publish_configured(self) -> bool:
+        """Live publishing needs the token, the ad account and the Page (AdMarketer's META_CONNECTED)."""
+        return bool(self.meta_ads_access_token and self.meta_ads_publish_account_id and self.meta_ads_page_id)
+
+    @field_validator("secret_key", "cookie_domain", "redis_url", "ai_model", "ai_api_key", "ai_base_url", "instagram_app_id", "instagram_app_secret", "instagram_config_id", "instagram_redirect_uri",
                      "instagram_graph_api_version", "instagram_token_encryption_key", "instagram_token_previous_keys", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
@@ -170,6 +263,21 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @field_validator("allowed_email_domains", mode="before")
+    @classmethod
+    def _split_domains(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.split(",")
+        if isinstance(value, list):
+            return [str(d).strip().lower().lstrip("@") for d in value if str(d).strip()]
+        return value
+
+    def email_domain_allowed(self, email: str) -> bool:
+        if not self.allowed_email_domains:
+            return True
+        domain = email.strip().lower().rpartition("@")[2]
+        return domain in self.allowed_email_domains
 
     @field_validator("instagram_oauth_scopes", mode="before")
     @classmethod
@@ -190,6 +298,13 @@ class Settings(BaseSettings):
         if "instagram_business_basic" not in value:
             raise ValueError("INSTAGRAM_OAUTH_SCOPES must include instagram_business_basic")
         return list(dict.fromkeys(value))
+
+    @field_validator("instagram_config_id")
+    @classmethod
+    def _config_id(cls, value: str | None) -> str | None:
+        if value is not None and not re.fullmatch(r"\d{5,25}", value.strip()):
+            raise ValueError("INSTAGRAM_CONFIG_ID must be the numeric configuration ID from API setup with Unified login")
+        return value.strip() if value is not None else None
 
     @field_validator("instagram_graph_api_version")
     @classmethod
@@ -267,6 +382,17 @@ class Settings(BaseSettings):
     @property
     def instagram_enabled(self) -> bool:
         return not self.instagram_missing_config
+
+    @property
+    def instagram_login_flow(self) -> Literal["unified", "instagram"]:
+        """"unified" (Meta's Unified login, new apps) when INSTAGRAM_CONFIG_ID is set, else the legacy Instagram login."""
+        return "unified" if self.instagram_config_id else "instagram"
+
+    @property
+    def instagram_requested_scopes(self) -> list[str]:
+        if self.instagram_login_flow == "unified":
+            return list(INSTAGRAM_UNIFIED_READ_SCOPES)
+        return list(self.instagram_oauth_scopes)
 
     @model_validator(mode="after")
     def _production_guards(self) -> Settings:

@@ -14,9 +14,11 @@ import { LocationSection } from '@/features/audience/LocationSection';
 import { initialAudienceFilters, loadAudiencePage, type AudienceFilters } from '@/features/audience/model';
 import { CampaignComparisonSection, ContentPreferencesSection, DataLimitsNotice } from '@/features/audience/PreferencesAndComparison';
 import { SegmentTable } from '@/features/audience/SegmentTable';
+import { useT } from '@/i18n/I18nContext';
 
 export default function AudiencePage() {
-  useDocumentTitle('Audience Intelligence');
+  const t = useT();
+  useDocumentTitle(t('Audience'));
   const query = useQuery('audience:page', loadAudiencePage);
   const [filters, setFilters] = useState<AudienceFilters>(initialAudienceFilters);
 

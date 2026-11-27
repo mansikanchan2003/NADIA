@@ -1,98 +1,100 @@
 import { Link } from 'react-router-dom';
 import { TableShell } from '@/components/tables/DataTable';
 import { Icon } from '@/components/ui/Icon';
+import { msg, useT, type Translate } from '@/i18n/I18nContext';
 import { formatCompact, formatNumber, formatPercent } from '@/lib/format';
 import type { FollowerSplitRow } from '@/types/audience';
+import { AudienceCard } from './AudienceCard';
 import type { AudiencePageData } from './model';
 
-function fmt(row: FollowerSplitRow, v: number) {
+/** Plain names for the metric rows (the data labels use jargon like "Unique Reach"). */
+const metricLabel: Record<string, string> = {
+  views: msg('Views'),
+  reach: msg('People reached'),
+  engagementRate: msg('Engagement'),
+  leads: msg('Leads'),
+};
+
+function fmt(row: FollowerSplitRow, v: number, t: Translate) {
   if (row.metric === 'engagementRate') return formatPercent(v);
-  if (row.metric === 'leads') return `${v} leads`;
+  if (row.metric === 'leads') return t('{count} leads', { count: v });
   if (row.metric === 'views') return formatCompact(v);
   return formatNumber(v);
 }
 
-/** Follower vs non-follower split bar, discovery callout and comparison table. */
+/** Followers vs non-followers: one split bar, one short line and a 4-column table. */
 export function FollowerSplitSection({ data }: { data: AudiencePageData }) {
+  const t = useT();
   const { intel, summary, overview } = data;
   const nonPct = summary.nonFollowerReachPct;
   const folPct = 100 - nonPct;
   const reachRow = intel.followerSplit.find((r) => r.metric === 'reach');
 
   return (
-    <section className="bg-surface-card border border-border-strong rounded-lg p-4 shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-strong mb-4">
-        <div>
-          <h3 className="font-headline-md text-headline-md text-text-primary font-bold">Follower vs Non-Follower Discovery &amp; Attribution</h3>
-          <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">Attribution breakdown of total audience touched by Instagram Reels, Carousels, and Stories</p>
-        </div>
-        <span className="px-2.5 py-1 bg-surface-canvas border border-border-strong rounded font-label-sm text-label-sm text-text-secondary">Aggregate Oct 01 - Oct 31</span>
-      </div>
-      <div className="mb-4">
+    <AudienceCard
+      title={t('Followers and new people')}
+      subtitle={t('Who saw your posts in October.')}
+      info={t('Leads here are the {count} of {total} leads that have audience details in the sample data.', {
+        count: intel.attributedLeads,
+        total: formatNumber(overview.leads.value),
+      })}
+      actions={
+        <Link to="/content/sbi-csp-mitra-reel" className="text-label-md text-primary font-semibold hover:underline flex items-center gap-0.5">
+          {t('See top reel')} <Icon name="chevron_right" className="text-[0.875rem]" />
+        </Link>
+      }
+    >
+      <div className="mb-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold mb-1.5">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-sm bg-slate-700" />
-            <span className="text-text-primary">
-              Followers ({folPct}% • {formatCompact(reachRow?.followers)} Reach)
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-primary font-bold">
-              Non-Followers ({nonPct}% • {formatCompact(reachRow?.nonFollowers)} Reach)
-            </span>
-            <span className="w-3 h-3 rounded-sm bg-primary-container" />
-          </div>
+          <span className="flex items-center gap-2 text-text-primary">
+            <span className="w-2.5 h-2.5 rounded-full bg-slate-700" />
+            {t('Followers {pct}% ({reach} reached)', { pct: folPct, reach: formatCompact(reachRow?.followers) })}
+          </span>
+          <span className="flex items-center gap-2 text-primary">
+            {t('Non-followers {pct}% ({reach} reached)', { pct: nonPct, reach: formatCompact(reachRow?.nonFollowers) })}
+            <span className="w-2.5 h-2.5 rounded-full bg-primary-container" />
+          </span>
         </div>
-        <div className="w-full h-3 bg-surface-card-subtle rounded-full overflow-hidden flex border border-border-strong">
+        <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden flex">
           <div className="h-full bg-slate-700" style={{ width: `${folPct}%` }} />
           <div className="h-full bg-primary-container" style={{ width: `${nonPct}%` }} />
         </div>
       </div>
-      <div className="p-3 bg-amber-50/60 border border-amber-200/80 rounded-md mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <Icon name="tips_and_updates" className="text-primary text-[20px] shrink-0" />
-          <p className="font-body-sm text-body-sm text-text-primary">
-            <strong className="font-semibold text-primary">Discovery Driver:</strong> Non-followers represent <strong>{nonPct}% of total reach</strong> and{' '}
-            <strong>{intel.discoveryNote.nonFollowerInquiryPct}% of new inquiries</strong> via Reels viral distribution algorithm.
-          </p>
-        </div>
-        <Link to="/content/sbi-csp-mitra-reel" className="font-label-sm text-label-sm text-primary font-semibold hover:underline flex items-center gap-0.5 flex-shrink-0">
-          View Reel breakdown <Icon name="chevron_right" className="text-[14px]" />
-        </Link>
-      </div>
+      <p className="text-body-sm text-text-secondary mb-4 flex items-center gap-2">
+        <Icon name="tips_and_updates" className="text-primary text-[1.125rem] shrink-0" />
+        {t('Non-followers are {reach}% of people reached and {inquiries}% of new questions.', {
+          reach: nonPct,
+          inquiries: intel.discoveryNote.nonFollowerInquiryPct,
+        })}
+      </p>
       <TableShell>
         <thead>
-          <tr className="bg-surface-canvas text-text-secondary text-[11px] font-semibold uppercase tracking-wider border-y border-border-strong">
-            <th className="py-2.5 px-3 text-left">Metric</th>
-            <th className="py-2.5 px-3 text-right">Followers ({folPct}%)</th>
-            <th className="py-2.5 px-3 text-right">Non-Followers ({nonPct}%)</th>
-            <th className="py-2.5 px-3 text-right">Total Aggregate</th>
-            <th className="py-2.5 px-3 text-left">Strategic Attribution Context</th>
+          <tr className="text-text-secondary text-label-sm font-semibold border-b border-border-strong">
+            <th className="py-2 px-3 text-left">{t('Number')}</th>
+            <th className="py-2 px-3 text-right">{t('Followers')}</th>
+            <th className="py-2 px-3 text-right">{t('Non-followers')}</th>
+            <th className="py-2 px-3 text-right">{t('Total')}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-border-strong font-body-sm text-body-sm">
+        <tbody className="divide-y divide-border-subtle text-body-sm">
           {intel.followerSplit.map((r) => {
             const followersWin = r.followers > r.nonFollowers;
             return (
-              <tr key={r.metric} className="hover:bg-surface-canvas">
+              <tr key={r.metric} className="hover:bg-surface-canvas" title={r.context}>
                 <td className="py-2.5 px-3 font-medium text-text-primary">
                   <span className="flex items-center gap-2 whitespace-nowrap">
-                    <Icon name={r.icon} className="text-[16px] text-text-tertiary" />
-                    {r.label}
+                    <Icon name={r.icon} className="text-[1rem] text-text-tertiary" />
+                    {t(metricLabel[r.metric] ?? r.label)}
                   </span>
                 </td>
-                <td className={`py-2.5 px-3 text-right tnum ${followersWin ? 'font-bold text-status-active' : 'font-semibold text-text-secondary'}`}>{fmt(r, r.followers)}</td>
-                <td className={`py-2.5 px-3 text-right tnum ${followersWin ? 'font-semibold text-text-secondary' : 'font-bold text-primary'}`}>{fmt(r, r.nonFollowers)}</td>
-                <td className="py-2.5 px-3 text-right tnum font-bold text-text-primary">{fmt(r, r.total)}</td>
-                <td className="py-2.5 px-3 text-text-secondary min-w-[260px]">{r.context}</td>
+                <td className={`py-2.5 px-3 text-right tnum ${followersWin ? 'font-semibold text-text-primary' : 'text-text-secondary'}`}>{fmt(r, r.followers, t)}</td>
+                <td className={`py-2.5 px-3 text-right tnum ${followersWin ? 'text-text-secondary' : 'font-semibold text-primary'}`}>{fmt(r, r.nonFollowers, t)}</td>
+                <td className="py-2.5 px-3 text-right tnum font-semibold text-text-primary">{fmt(r, r.total, t)}</td>
               </tr>
             );
           })}
         </tbody>
       </TableShell>
-      <p className="text-[11px] text-text-tertiary mt-2">
-        Attributed leads = {intel.attributedLeads} of {formatNumber(overview.leads.value)} period leads that carry audience attributes in the demo dataset.
-      </p>
-    </section>
+    </AudienceCard>
   );
 }

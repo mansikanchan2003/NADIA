@@ -43,6 +43,8 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or _dotenv_value("TEST_D
 
 
 def make_settings(database_url: str, **overrides) -> Settings:
+    # The fixtures use @eko.example / @example.com addresses; the email-domain restriction has its own tests (test_signup.py).
+    overrides.setdefault("allowed_email_domains", [])
     return Settings(_env_file=None, database_url=database_url, app_env="test", **overrides)  # type: ignore[call-arg]
 
 
@@ -64,7 +66,7 @@ DEV_WORKSPACE = "ws-eko-india"
 TEST_PASSWORD = "correct-horse-battery-staple-42"
 # Seeded (already active) members that get login accounts in the test database: member id → role.
 # Viewer accounts are created per test (see ``viewer_client``) so the seeded team list stays unchanged.
-TEST_ACCOUNTS = {"usr-priya": "Owner", "usr-rahul": "Admin", "usr-ananya": "Editor"}
+TEST_ACCOUNTS = {"usr-mansi": "Owner", "usr-rahul": "Admin", "usr-ananya": "Editor"}
 
 
 def migrate_and_seed(engine: Engine, url: str) -> None:
@@ -165,10 +167,10 @@ def sign_in(app, client: TestClient, connection, *, user_id: str, workspace_id: 
 
 @pytest.fixture
 def client(connection, db_url: str) -> Iterator[TestClient]:
-    """Signed in as Priya Sharma, Owner of the development workspace."""
+    """Signed in as Mansi Kanchan, Owner of the development workspace."""
     app = make_app(connection, db_url)
     with TestClient(app) as test_client:
-        yield sign_in(app, test_client, connection, user_id="usr_test_usr-priya")
+        yield sign_in(app, test_client, connection, user_id="usr_test_usr-mansi")
 
 
 @pytest.fixture

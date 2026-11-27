@@ -6,25 +6,39 @@ import logging
 
 from celery import Celery
 
-logger = logging.getLogger("instaboard.queue")
+logger = logging.getLogger("socialboard.queue")
 
 
-TASK_RUN_JOB = "instaboard.instagram.run_sync_job"
-TASK_SCHEDULE = "instaboard.instagram.schedule_syncs"
-TASK_MAINTENANCE = "instaboard.instagram.maintenance"
-TASK_AI_JOB = "instaboard.ai.run_job"
-TASK_AI_SCHEDULE = "instaboard.ai.schedule_insights"
+TASK_RUN_JOB = "socialboard.instagram.run_sync_job"
+TASK_SCHEDULE = "socialboard.instagram.schedule_syncs"
+TASK_MAINTENANCE = "socialboard.instagram.maintenance"
+TASK_AI_JOB = "socialboard.ai.run_job"
+TASK_AI_SCHEDULE = "socialboard.ai.schedule_insights"
+TASK_ADS_JOB = "socialboard.ads.run_sync"
+TASK_ADS_SCHEDULE = "socialboard.ads.schedule_sync"
+TASK_PUBLISH = "socialboard.instagram.publish"
 
 
-def build_celery(redis_url: str | None, *, tick_seconds: int = 300, concurrency: int = 2) -> Celery:
-    app = Celery("instaboard", broker=redis_url or "memory://", include=["app.worker.tasks"])
+def task_for_job(job_id: str) -> str:
+    """AI jobs, ads sync runs, Instagram posts and Instagram sync jobs share the worker; the id prefix picks the task."""
+    if job_id.startswith("aij_"):
+        return TASK_AI_JOB
+    if job_id.startswith("adsr_"):
+        return TASK_ADS_JOB
+    if job_id.startswith("igp_"):
+        return TASK_PUBLISH
+    return TASK_RUN_JOB
+
+
+def build_celery(redis_url: str | None, *, tick_seconds: int = 300, concurrency: int = 2, ads_interval_minutes: int = 60) -> Celery:
+    app = Celery("socialboard", broker=redis_url or "memory://", include=["app.worker.tasks"])
     app.conf.update(
         task_ignore_result=True,          # results live in PostgreSQL job rows
         task_acks_late=True,              # ack after the task finished …
         task_reject_on_worker_lost=True,  # … and re-queue if the worker process died mid-task
         worker_prefetch_multiplier=1,     # don't hoard jobs on one worker
         worker_concurrency=concurrency,
-        task_default_queue="instaboard",
+        task_default_queue="socialboard",
         task_time_limit=30 * 60,
         task_soft_time_limit=25 * 60,
         broker_connection_retry_on_startup=True,
@@ -37,6 +51,8 @@ def build_celery(redis_url: str | None, *, tick_seconds: int = 300, concurrency:
             "instagram-schedule-syncs": {"task": TASK_SCHEDULE, "schedule": float(tick_seconds)},
             "instagram-maintenance": {"task": TASK_MAINTENANCE, "schedule": 60.0},
             "ai-schedule-insights": {"task": TASK_AI_SCHEDULE, "schedule": 24 * 3600.0},
+            # Meta Ads pull every META_ADS_SYNC_INTERVAL_MINUTES (a no-op while META_ADS_ACCESS_TOKEN is unset).
+            "ads-schedule-sync": {"task": TASK_ADS_SCHEDULE, "schedule": float(ads_interval_minutes * 60)},
         },
     )
     return app
@@ -50,7 +66,7 @@ def make_dispatcher(redis_url: str | None):
     producer = build_celery(redis_url)
 
     def dispatch(job_id: str, countdown: float = 0.0) -> None:
-        task = TASK_AI_JOB if job_id.startswith("aij_") else TASK_RUN_JOB  # AI jobs and sync jobs share the worker
+        task = task_for_job(job_id)
         try:
             producer.send_task(task, args=[job_id], countdown=max(0.0, countdown))
         except Exception as exc:  # noqa: BLE001 — broker down: the queued job is re-sent by the maintenance task

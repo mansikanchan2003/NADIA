@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { DemoBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Overlay';
 import { ErrorState, QueryState, Skeleton } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { useQuery } from '@/hooks/useQuery';
+import { msg, useT } from '@/i18n/I18nContext';
 import { cn } from '@/lib/format';
 import { accountDetailService } from '@/services/accountDetails';
 import { META_DOCS_URL } from '../AccountsOverview';
@@ -14,13 +14,14 @@ import { StepAuthorization, StepRequirements } from './ConnectStepsEarly';
 import { ConnectDone, isSelectableCandidate, StepConfirm, StepScopes } from './ConnectStepsLate';
 
 function Stepper({ current, done }: { current: ConnectStep; done: boolean }) {
+  const t = useT();
   const ref = useRef<HTMLOListElement>(null);
   // The modal body is the scroll container: return to the top whenever the step changes.
   useEffect(() => {
     if (ref.current?.parentElement) ref.current.parentElement.scrollTop = 0;
   }, [current, done]);
   return (
-    <ol ref={ref} className="sticky -top-4 z-10 -mx-5 -mt-4 mb-5 px-5 md:px-8 py-3 bg-surface-canvas border-b border-border-strong flex items-center justify-between gap-2" aria-label="Progress">
+    <ol ref={ref} className="sticky -top-4 z-10 -mx-5 -mt-4 mb-5 px-5 md:px-8 py-3 bg-surface-canvas border-b border-border-strong flex items-center justify-between gap-2" aria-label={t('Progress')}>
       {connectSteps.map(({ step, label }, i) => {
         const complete = done || step < current;
         const active = !done && step === current;
@@ -30,19 +31,16 @@ function Stepper({ current, done }: { current: ConnectStep; done: boolean }) {
               <div
                 className={cn(
                   'w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0',
-                  complete && 'bg-status-active text-white shadow-sm',
-                  active && 'bg-primary-container text-text-primary ring-2 ring-primary-container/40 ring-offset-2',
+                  complete && 'bg-status-active-solid text-white shadow-sm',
+                  active && 'bg-primary-container text-on-primary-container ring-2 ring-primary-container/40 ring-offset-2',
                   !complete && !active && 'bg-surface-container border border-border-strong text-text-secondary',
                 )}
               >
                 {complete ? <Icon name="check" className="text-base font-bold" /> : step}
               </div>
               <div className={cn(active ? 'block' : 'hidden lg:block')}>
-                <p className={cn('text-label-sm font-label-sm leading-tight whitespace-nowrap', active || complete ? 'font-bold text-text-primary' : 'font-medium text-text-secondary')}>
-                  Step {step}: {label}
-                </p>
-                <p className={cn('text-label-code font-label-code', complete ? 'text-status-active' : active ? 'text-primary font-bold uppercase tracking-wider' : 'text-text-tertiary')}>
-                  {complete ? 'Completed' : active ? 'Active Flow' : 'Upcoming'}
+                <p className={cn('text-label-sm leading-tight whitespace-nowrap', active || complete ? 'font-bold text-text-primary' : 'font-medium text-text-secondary')}>
+                  {t(label)}
                 </p>
               </div>
             </div>
@@ -55,10 +53,10 @@ function Stepper({ current, done }: { current: ConnectStep; done: boolean }) {
 }
 
 const nextLabel: Record<ConnectStep, string> = {
-  1: 'Continue to Meta Authorization',
-  2: 'Review Scopes & Continue',
-  3: 'Continue to Confirmation',
-  4: 'Finish Demo Walkthrough',
+  1: msg('Continue'),
+  2: msg('Continue'),
+  3: msg('Continue'),
+  4: msg('Finish'),
 };
 
 /**
@@ -66,6 +64,7 @@ const nextLabel: Record<ConnectStep, string> = {
  * the authorization step explains that and offers a clearly-labelled demo walkthrough instead.
  */
 export function ConnectFlowModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const toast = useToast();
   const reference = useQuery('accounts:connect-reference', accountDetailService.connectReference);
   const [step, setStep] = useState<ConnectStep>(1);
@@ -84,18 +83,18 @@ export function ConnectFlowModal({ onClose }: { onClose: () => void }) {
     const e: Record<string, string> = {};
     if (!ref) return e;
     if (step === 1) {
-      if (!state.accountType) e.accountType = 'Select whether this is a Business or Creator account.';
-      if (state.prerequisites.length < ref.prerequisites.length) e.prerequisites = 'Confirm all three prerequisites to continue.';
+      if (!state.accountType) e.accountType = t('Choose Business or Creator.');
+      if (state.prerequisites.length < ref.prerequisites.length) e.prerequisites = t('Tick all three boxes to continue.');
     }
     if (step === 2 && !state.demoMode) {
       e.auth = state.authAttempted
-        ? 'Meta authorization isn’t available here — choose “Continue with demo account” to explore the remaining steps.'
-        : 'Start Meta Business Login first (B).';
+        ? t('Real login is not available here. Choose "Use a demo account" to see the next steps.')
+        : t('Start the login first.');
     }
     if (step === 3) {
-      if (!state.candidateId) e.candidate = 'Select a sample account to continue.';
-      else if (!isSelectableCandidate(candidate)) e.candidate = 'This sample account can’t be connected — pick an eligible account.';
-      if (!state.scopesAcknowledged) e.ack = 'Please acknowledge the requested scopes.';
+      if (!state.candidateId) e.candidate = t('Pick a sample account to continue.');
+      else if (!isSelectableCandidate(candidate)) e.candidate = t('This account cannot be connected. Pick another one.');
+      if (!state.scopesAcknowledged) e.ack = t('Please tick the box to agree to the permissions.');
     }
     return e;
   };
@@ -109,7 +108,7 @@ export function ConnectFlowModal({ onClose }: { onClose: () => void }) {
       return;
     }
     setDone(true);
-    toast({ tone: 'demo', title: 'Demo walkthrough complete', description: 'No Instagram account was connected — Meta authorization isn’t available in this prototype.' });
+    toast({ tone: 'demo', title: t('Demo finished'), description: t('No Instagram account was connected. This was only a walkthrough.') });
   };
 
   const restart = () => {
@@ -122,27 +121,27 @@ export function ConnectFlowModal({ onClose }: { onClose: () => void }) {
   const footer = (
     <>
       <p className="text-label-sm font-label-sm text-text-secondary mr-auto max-w-md hidden sm:block">
-        {done ? 'Prototype only — no tokens were created.' : 'You can revoke access or disconnect an account at any time from InstaBoard or Meta Business Integrations.'}
+        {done ? t('Demo only. Nothing was connected.') : t('You can disconnect at any time.')}
       </p>
       {done ? (
         <>
           <Button size="md" icon="restart_alt" onClick={restart}>
-            Restart walkthrough
+            {t('Start again')}
           </Button>
           <a href={META_DOCS_URL} target="_blank" rel="noopener noreferrer" className="hidden md:inline-flex items-center gap-1 h-9 px-3 text-label-md font-semibold text-ai-accent hover:underline">
-            Meta API Docs <Icon name="arrow_outward" className="text-[14px]" />
+            {t('Instagram API docs')} <Icon name="arrow_outward" className="text-[0.875rem]" />
           </a>
           <Button size="md" variant="primary" icon="arrow_back" onClick={onClose}>
-            Back to Instagram Accounts
+            {t('Back to accounts')}
           </Button>
         </>
       ) : (
         <>
           <Button size="md" onClick={step === 1 ? onClose : () => (setErrors({}), setStep((s) => (s - 1) as ConnectStep))}>
-            {step === 1 ? 'Cancel' : 'Back'}
+            {step === 1 ? t('Cancel') : t('Back')}
           </Button>
           <Button size="md" variant="primary" iconRight="arrow_forward" onClick={next} disabled={!ref}>
-            {nextLabel[step]}
+            {t(nextLabel[step])}
           </Button>
         </>
       )}
@@ -156,28 +155,22 @@ export function ConnectFlowModal({ onClose }: { onClose: () => void }) {
       size="lg"
       className="max-w-4xl"
       icon="photo_camera"
-      title={
-        <span className="flex items-center gap-2 flex-wrap">
-          Connect Instagram Professional Account
-          <span className="text-label-code font-label-code uppercase tracking-wider px-2 py-0.5 rounded-full bg-ai-subtle border border-ai-border text-ai-accent">Meta Graph API v19.0</span>
-          <DemoBadge label="Prototype" />
-        </span>
-      }
-      subtitle="Authorize Meta Graph API access to synchronize campaign telemetry, audience demographics, and comments."
+      title={t('Connect Instagram account')}
+      subtitle={t('Demo walkthrough. No real account is connected.')}
       footer={footer}
     >
       <Stepper current={step} done={done} />
       <QueryState
         query={reference}
         loading={
-          <div className="space-y-4" role="status" aria-label="Loading">
+          <div className="space-y-4" role="status" aria-label={t('Loading')}>
             <Skeleton className="h-14" />
             <Skeleton className="h-32" />
             <Skeleton className="h-40" />
           </div>
         }
-        error={(err, retry) => <ErrorState title="Unable to load connect requirements" error={err} onRetry={retry} />}
-        empty={<ErrorState title="Connect requirements unavailable" />}
+        error={(err, retry) => <ErrorState title={t('Could not load this step')} error={err} onRetry={retry} />}
+        empty={<ErrorState title={t('This step is not available')} />}
       >
         {(data) =>
           done ? (

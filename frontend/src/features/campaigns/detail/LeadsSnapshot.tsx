@@ -1,6 +1,7 @@
 import { Skeleton } from '@/components/ui/States';
 import type { QueryResult } from '@/hooks/useQuery';
-import { cn, formatPercent } from '@/lib/format';
+import { msg, useT } from '@/i18n/I18nContext';
+import { cn, formatNumber, formatPercent } from '@/lib/format';
 import type { Campaign } from '@/types/domain';
 import { SectionCard, UnavailableNote } from './SectionCard';
 
@@ -10,63 +11,62 @@ export interface CampaignFunnel {
 }
 
 const STAGES = [
-  { key: 'new', label: 'New', box: 'bg-slate-100 border-border-strong', label_: 'text-text-secondary', value: 'text-text-primary' },
-  { key: 'contacted', label: 'Contacted', box: 'bg-blue-50 border-blue-200', label_: 'text-blue-700', value: 'text-blue-900' },
-  { key: 'qualified', label: 'Qualified', box: 'bg-amber-50 border-amber-200', label_: 'text-amber-800', value: 'text-amber-900' },
-  { key: 'converted', label: 'Converted', box: 'bg-emerald-50 border-emerald-200', label_: 'text-emerald-800', value: 'text-emerald-900' },
+  { key: 'new', label: msg('New'), box: 'bg-surface-canvas', value: 'text-text-primary' },
+  { key: 'contacted', label: msg('Contacted'), box: 'bg-sky-900/40', value: 'text-sky-300' },
+  { key: 'qualified', label: msg('Qualified'), box: 'bg-amber-900/40', value: 'text-amber-300' },
+  { key: 'converted', label: msg('Converted'), box: 'bg-emerald-900/40', value: 'text-emerald-300' },
 ] as const;
 
-const CHANNEL_BARS = ['bg-primary-container', 'bg-slate-600', 'bg-slate-400', 'bg-slate-300'];
+const CHANNEL_BARS = ['bg-primary-container', 'bg-slate-600', 'bg-slate-600', 'bg-slate-700'];
 
-/** Export: "LEADS SNAPSHOT" — totals from campaign metrics, pipeline + channels from `leadService.campaignFunnel`. */
+/** Lead totals from campaign metrics; stages and sources from `leadService.campaignFunnel`. */
 export function LeadsSnapshot({ campaign, query }: { campaign: Campaign; query: QueryResult<CampaignFunnel | null> }) {
+  const t = useT();
   const m = campaign.metrics;
   return (
-    <SectionCard icon="contact_page" title="Leads Snapshot" titleSize="sm" link={{ to: '/leads', label: 'View Leads' }}>
+    <SectionCard icon="contact_page" iconClassName="bg-amber-400/15 text-amber-400" title={t('Leads')} link={{ to: '/leads', label: t('See all') }}>
       {!m ? (
-        <UnavailableNote icon="contact_page">Metrics will appear after the campaign starts.</UnavailableNote>
+        <UnavailableNote icon="contact_page">{t('Numbers show up after it starts.')}</UnavailableNote>
       ) : (
-        <div className="mt-4 flex flex-col gap-4">
-          <div className="flex items-center justify-between bg-surface-canvas p-3 rounded border border-border-strong">
+        <div className="mt-4 flex flex-col gap-5">
+          <div className="flex items-end justify-between gap-3">
             <div>
-              <span className="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider block">Generated Leads</span>
-              <span className="font-metric-stat-lg text-metric-stat-lg text-text-primary font-bold tnum">{m.leads}</span>
+              <span className="text-body-sm text-text-secondary block">{t('Leads')}</span>
+              <span className="font-heading text-[1.75rem] leading-none font-bold text-text-primary tnum">{formatNumber(m.leads)}</span>
             </div>
             <div className="text-right">
-              <span className="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider block">Conversion Rate</span>
-              <span className="font-metric-stat-sm text-metric-stat-sm text-status-active font-bold tnum">{formatPercent(m.conversionRate, 1)}</span>
+              <span className="text-body-sm text-text-secondary block">{t('Conversion')}</span>
+              <span className="font-heading text-[1.25rem] font-bold text-status-active tnum">{formatPercent(m.conversionRate, 1)}</span>
             </div>
           </div>
           {query.status === 'loading' ? (
             <Skeleton className="h-28" />
           ) : !query.data ? (
-            <UnavailableNote flush>Detailed pipeline and channel breakdown is not available in the demo dataset for this campaign.</UnavailableNote>
+            <UnavailableNote flush>{t('No stage or source breakdown for this campaign in the sample data.')}</UnavailableNote>
           ) : (
             <>
               <div>
-                <span className="font-label-sm text-label-sm text-text-secondary mb-2 block">Acquisition Pipeline</span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-center font-label-sm text-label-sm">
+                <span className="text-body-sm text-text-secondary mb-2 block">{t('Stages')}</span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                   {STAGES.map((s) => (
-                    <div key={s.key} className={cn('p-2 rounded border', s.box)}>
-                      <span className={cn('block text-[10px] uppercase', s.label_)}>{s.label}</span>
+                    <div key={s.key} className={cn('p-2 rounded-lg', s.box)}>
+                      <span className="block text-[0.6875rem] text-text-secondary">{t(s.label)}</span>
                       <span className={cn('font-bold text-sm tnum', s.value)}>{query.data!.funnel[s.key]}</span>
                     </div>
                   ))}
                 </div>
               </div>
               <div>
-                <span className="font-label-sm text-label-sm text-text-secondary mb-2 block">Attribution by Channel</span>
-                <div className="space-y-2">
+                <span className="text-body-sm text-text-secondary mb-2 block">{t('Where leads came from')}</span>
+                <div className="space-y-2.5">
                   {query.data.channels.map((c, i) => (
                     <div key={c.label}>
                       <div className="flex justify-between gap-2 text-xs mb-1">
                         <span className="font-medium text-text-primary">{c.label}</span>
-                        <span className="font-bold text-text-primary tnum whitespace-nowrap">
-                          {c.share}% ({c.leads} leads)
-                        </span>
+                        <span className="font-semibold text-text-primary tnum whitespace-nowrap">{t('{share}% ({count} leads)', { share: c.share, count: c.leads })}</span>
                       </div>
-                      <div className="h-1.5 w-full bg-slate-100 rounded overflow-hidden">
-                        <div className={cn('h-full', CHANNEL_BARS[i] ?? 'bg-slate-300')} style={{ width: `${c.share}%` }} />
+                      <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                        <div className={cn('h-full rounded-full', CHANNEL_BARS[i] ?? 'bg-slate-700')} style={{ width: `${c.share}%` }} />
                       </div>
                     </div>
                   ))}

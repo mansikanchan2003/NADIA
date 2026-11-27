@@ -1,10 +1,11 @@
 import { forwardRef, useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { useT } from '@/i18n/I18nContext';
 import { cn } from '@/lib/format';
 import { Icon } from './Icon';
 
 /* --------------------------------- Segmented ------------------------------- */
 
-/** DESIGN.md segmented control: #F1F5F9 track, white active pill. */
+/** Segmented control: inset track, raised active pill. */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -21,7 +22,7 @@ export function SegmentedControl<T extends string>({
   ariaLabel?: string;
 }) {
   return (
-    <div role="tablist" aria-label={ariaLabel} className={cn('inline-flex items-center bg-surface-card-subtle border border-border-strong rounded-lg p-0.5 gap-0.5 overflow-x-auto no-scrollbar max-w-full', className)}>
+    <div role="tablist" aria-label={ariaLabel} className={cn('inline-flex items-center bg-surface-card-subtle border border-border-strong rounded-full p-0.5 gap-0.5 overflow-x-auto no-scrollbar max-w-full', className)}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -32,13 +33,13 @@ export function SegmentedControl<T extends string>({
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              'rounded whitespace-nowrap transition-colors flex items-center gap-1',
-              size === 'xs' ? 'px-2 py-0.5 text-[11px]' : 'px-3 py-1 text-label-md',
+              'rounded-full whitespace-nowrap transition-colors flex items-center gap-1',
+              size === 'xs' ? 'px-2 py-0.5 text-[0.6875rem]' : 'px-3 py-1 text-label-md',
               active ? 'bg-surface-card text-text-primary font-semibold shadow-xs border border-border-strong' : 'text-text-secondary hover:text-text-primary font-medium border border-transparent',
             )}
           >
             {o.label}
-            {o.count !== undefined && <span className="text-[10px] text-text-tertiary font-semibold">({o.count})</span>}
+            {o.count !== undefined && <span className="text-[0.625rem] text-text-tertiary font-semibold">({o.count})</span>}
           </button>
         );
       })}
@@ -78,9 +79,9 @@ export function Tabs<T extends string>({
               active ? 'border-primary-container text-text-primary font-semibold' : 'border-transparent text-text-secondary hover:text-text-primary font-medium',
             )}
           >
-            {t.icon && <Icon name={t.icon} className={cn('text-[16px]', t.iconClassName)} />}
+            {t.icon && <Icon name={t.icon} className={cn('text-[1rem]', t.iconClassName)} />}
             {t.label}
-            {t.count !== undefined && <span className="text-[10px] font-bold px-1.5 py-px rounded-full bg-surface-card-subtle border border-border-strong text-text-secondary">{t.count}</span>}
+            {t.count !== undefined && <span className="text-[0.625rem] font-bold px-1.5 py-px rounded-full bg-surface-card-subtle border border-border-strong text-text-secondary">{t.count}</span>}
           </button>
         );
       })}
@@ -91,17 +92,19 @@ export function Tabs<T extends string>({
 /* ---------------------------------- Inputs --------------------------------- */
 
 export const SearchInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { containerClassName?: string }>(function SearchInput(
-  { containerClassName, className, ...rest },
+  { containerClassName, className, placeholder, ...rest },
   ref,
 ) {
+  const t = useT();
   return (
     <div className={cn('relative', containerClassName)}>
-      <Icon name="search" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-tertiary text-[18px] pointer-events-none" />
+      <Icon name="search" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-tertiary text-[1.125rem] pointer-events-none" />
       <input
         ref={ref}
         type="search"
+        placeholder={placeholder ?? t('Search…')}
         className={cn(
-          'w-full h-9 pl-8 pr-3 bg-surface-card border border-border-strong rounded-lg text-label-md text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-0 focus:border-border-focused transition-all',
+          'w-full h-9 pl-8 pr-3 bg-slate-950 border border-slate-700 rounded-lg text-sm text-slate-100 placeholder:text-text-subtle focus:outline-none focus:ring-0 focus:border-border-focused transition-all',
           className,
         )}
         {...rest}
@@ -115,7 +118,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
     <select
       ref={ref}
       className={cn(
-        'h-9 pl-3 pr-8 bg-surface-card border border-border-strong rounded-lg text-label-md text-text-primary focus:outline-none focus:ring-0 focus:border-border-focused cursor-pointer',
+        'h-9 pl-3 pr-8 bg-slate-950 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:ring-0 focus:border-border-focused cursor-pointer',
         className,
       )}
       {...rest}
@@ -134,8 +137,8 @@ export const TextInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
       ref={ref}
       aria-invalid={invalid || undefined}
       className={cn(
-        'w-full h-9 px-3 bg-surface-card border rounded-lg text-label-md text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-0 transition-colors',
-        invalid ? 'border-error focus:border-error' : 'border-slate-300 focus:border-border-focused',
+        'w-full h-9 px-3 bg-slate-950 border rounded-lg text-sm text-slate-100 placeholder:text-text-subtle focus:outline-none focus:ring-0 transition-colors',
+        invalid ? 'border-error focus:border-error' : 'border-slate-700 focus:border-border-focused',
         className,
       )}
       {...rest}
@@ -167,7 +170,7 @@ export function Field({
         {required && <span className="text-error ml-0.5">*</span>}
       </label>
       {children}
-      {error ? <p className="text-[11px] text-error font-medium" role="alert">{error}</p> : hint && <p className="text-[11px] text-text-tertiary">{hint}</p>}
+      {error ? <p className="text-[0.6875rem] text-error font-medium" role="alert">{error}</p> : hint && <p className="text-[0.6875rem] text-text-tertiary">{hint}</p>}
     </div>
   );
 }
@@ -206,7 +209,7 @@ export function Toggle({
         onClick={() => onChange(!checked)}
         className={cn(
           'relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors disabled:opacity-50',
-          checked ? 'bg-primary-container' : 'bg-slate-300',
+          checked ? 'bg-sky-600' : 'bg-slate-700',
         )}
       >
         <span className={cn('inline-block h-4 w-4 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-4' : 'translate-x-0')} />
@@ -227,7 +230,7 @@ export function Checkbox({ checked, onChange, label, className, indeterminate }:
       aria-label={label}
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
-      className={cn('h-4 w-4 rounded border-slate-300 text-text-primary focus:ring-0 focus:ring-offset-0 cursor-pointer', className)}
+      className={cn('h-4 w-4 rounded border-slate-700 text-text-primary focus:ring-0 focus:ring-offset-0 cursor-pointer', className)}
     />
   );
 }
@@ -271,7 +274,7 @@ export function Dropdown({
           role="menu"
           aria-label={label}
           className={cn(
-            'absolute z-40 mt-1 min-w-[12rem] bg-surface-card border border-slate-300 rounded-lg shadow-flyout py-1 animate-fade-in',
+            'absolute z-40 mt-1 min-w-[12rem] bg-surface-card border border-slate-700 rounded-xl shadow-flyout py-1 animate-fade-in',
             align === 'right' ? 'right-0' : 'left-0',
             className,
           )}
@@ -291,13 +294,13 @@ export function MenuItem({ icon, children, onClick, danger, active }: { icon?: s
       onClick={onClick}
       className={cn(
         'w-full flex items-center gap-2 px-3 py-1.5 text-label-md text-left transition-colors',
-        danger ? 'text-error hover:bg-red-50' : 'text-text-primary hover:bg-surface-canvas',
+        danger ? 'text-error hover:bg-rose-900/40' : 'text-text-primary hover:bg-slate-800',
         active && 'bg-surface-container-low font-semibold',
       )}
     >
-      {icon && <Icon name={icon} className="text-[16px] text-text-secondary" />}
+      {icon && <Icon name={icon} className="text-[1rem] text-text-secondary" />}
       <span className="flex-1">{children}</span>
-      {active && <Icon name="check" className="text-[16px] text-primary-container" />}
+      {active && <Icon name="check" className="text-[1rem] text-primary-container" />}
     </button>
   );
 }

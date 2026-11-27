@@ -20,7 +20,7 @@ configure({ asyncUtilTimeout: 12000 }); // lazy route chunks load on first rende
 
 const ME = {
   user: { id: 'usr_1', name: 'Test Owner', email: 'owner@example.test', isPlatformAdmin: false },
-  member: { id: 'usr-priya', name: 'Test Owner', email: 'owner@example.test', role: 'Head of Growth', access: 'Owner', status: 'active', lastActive: 'now' },
+  member: { id: 'usr-mansi', name: 'Test Owner', email: 'owner@example.test', role: 'Head of Growth', access: 'Owner', status: 'active', lastActive: 'now' },
   workspace: { id: 'ws-1', name: 'Test Workspace' },
   role: 'Owner',
   permissions: ['read', 'notifications:read_state', 'write', 'settings:manage', 'team:manage', 'accounts:manage', 'admins:manage'],
@@ -71,7 +71,7 @@ describe('auth in api mode', () => {
     expect(screen.queryByText(/leads/i)).not.toBeInTheDocument();
 
     resolveMe(err(401, 'not_authenticated', 'Sign in to continue.'));
-    expect(await screen.findByRole('heading', { name: /sign in to instaboard/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /sign in to socialboard/i })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toContain('next=%2Fleads');
     expect(paths(fetchMock)).toEqual(['/auth/me']);
@@ -87,7 +87,7 @@ describe('auth in api mode', () => {
       return err(503, 'unavailable', 'not under test');
     });
     const router = renderAt('/settings');
-    await screen.findByRole('heading', { name: /sign in to instaboard/i });
+    await screen.findByRole('heading', { name: /sign in to socialboard/i });
 
     fireEvent.change(screen.getByLabelText(/work email/i), { target: { value: 'owner@example.test' } });
     fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'wrong' } });
@@ -111,7 +111,7 @@ describe('auth in api mode', () => {
     const router = renderAt('/dashboard');
     expect(await screen.findAllByText('Test Owner')).not.toHaveLength(0);
     expect(router.state.location.pathname).toBe('/dashboard');
-    expect(screen.queryByRole('heading', { name: /sign in to instaboard/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /sign in to socialboard/i })).not.toBeInTheDocument();
   });
 
   it('shows the expired-session screen when the API answers 401 mid-session', async () => {
@@ -138,7 +138,7 @@ describe('auth in api mode', () => {
       throw new TypeError('Failed to fetch');
     });
     renderAt('/campaigns');
-    expect(await screen.findByRole('heading', { name: /sign in to instaboard/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /sign in to socialboard/i })).toBeInTheDocument();
     expect(screen.queryByText(/SBI CSP/i)).not.toBeInTheDocument();
   });
 });

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DemoBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl, Select } from '@/components/ui/Controls';
 import { Icon } from '@/components/ui/Icon';
 import { Drawer } from '@/components/ui/Overlay';
 import { EmptyState, QueryState, Skeleton } from '@/components/ui/States';
 import { useQuery } from '@/hooks/useQuery';
+import { useT } from '@/i18n/I18nContext';
 import { formatNumber } from '@/lib/format';
 import { accountDetailService } from '@/services/accountDetails';
 import type { SyncLogEntry, SyncRunStatus } from '@/types/accounts';
@@ -15,6 +15,7 @@ import { RawPayloadModal, SyncStatusBadge, triggerIcon } from './SyncStatusBadge
 
 /** Overview "Sync Logs" drawer: recent pipeline runs across every sample account. */
 export function SyncLogsDrawer({ open, onClose, accounts }: { open: boolean; onClose: () => void; accounts: InstagramAccount[] }) {
+  const t = useT();
   const logs = useQuery('accounts:sync-logs:all', () => accountDetailService.syncLogs(), { enabled: open });
   const [accountId, setAccountId] = useState('all');
   const [status, setStatus] = useState<SyncRunStatus | 'all'>('all');
@@ -26,14 +27,13 @@ export function SyncLogsDrawer({ open, onClose, accounts }: { open: boolean; onC
       open={open}
       onClose={onClose}
       width="w-full sm:w-[520px]"
-      title="Sync Logs"
-      subtitle="Recent data-pipeline runs across all sample accounts."
-      headerExtra={<DemoBadge className="mt-2" label="Sample audit log" />}
-      footer={<Button onClick={onClose}>Close</Button>}
+      title={t('Sync history')}
+      subtitle={t('Recent syncs for all accounts. Sample data.')}
+      footer={<Button onClick={onClose}>{t('Close')}</Button>}
     >
       <div className="flex flex-col gap-3 mb-4">
-        <Select aria-label="Filter by account" value={accountId} onChange={(e) => setAccountId(e.target.value)} className="w-full">
-          <option value="all">All accounts</option>
+        <Select aria-label={t('Filter by account')} value={accountId} onChange={(e) => setAccountId(e.target.value)} className="w-full">
+          <option value="all">{t('All accounts')}</option>
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>
               @{a.handle}
@@ -41,14 +41,14 @@ export function SyncLogsDrawer({ open, onClose, accounts }: { open: boolean; onC
           ))}
         </Select>
         <SegmentedControl
-          ariaLabel="Filter by status"
+          ariaLabel={t('Filter by status')}
           value={status}
           onChange={setStatus}
           options={[
-            { value: 'all', label: 'All' },
-            { value: 'success', label: 'Success' },
-            { value: 'partial', label: 'Partial' },
-            { value: 'failed', label: 'Failed' },
+            { value: 'all', label: t('All') },
+            { value: 'success', label: t('Success') },
+            { value: 'partial', label: t('Partial') },
+            { value: 'failed', label: t('Failed') },
           ]}
         />
       </div>
@@ -61,11 +61,11 @@ export function SyncLogsDrawer({ open, onClose, accounts }: { open: boolean; onC
             ))}
           </div>
         }
-        empty={<EmptyState icon="history" title="No sync runs recorded" description="Sync history appears here once accounts are connected." />}
+        empty={<EmptyState icon="history" title={t('No syncs yet')} description={t('Syncs show up here once accounts are connected.')} />}
       >
         {(rows) => {
           const filtered = rows.filter((r) => (accountId === 'all' || r.accountId === accountId) && (status === 'all' || r.status === status));
-          if (filtered.length === 0) return <EmptyState icon="filter_alt_off" title="No runs match these filters" />;
+          if (filtered.length === 0) return <EmptyState icon="filter_alt_off" title={t('No syncs match these filters')} />;
           return (
             <ol className="space-y-2">
               {filtered.map((r) => {
@@ -76,7 +76,7 @@ export function SyncLogsDrawer({ open, onClose, accounts }: { open: boolean; onC
                       <div className="min-w-0">
                         <p className="text-label-md font-semibold text-text-primary tnum">{r.executedLabel}</p>
                         <p className="text-body-sm text-text-secondary flex items-center gap-1 mt-0.5">
-                          <Icon name={triggerIcon[r.trigger]} className="text-[14px] text-text-tertiary" />
+                          <Icon name={triggerIcon[r.trigger]} className="text-[0.875rem] text-text-tertiary" />
                           {r.triggerLabel}
                           {r.durationSec !== null && <span className="text-text-tertiary tnum">· {r.durationSec}s</span>}
                         </p>
@@ -89,13 +89,13 @@ export function SyncLogsDrawer({ open, onClose, accounts }: { open: boolean; onC
                           @{acc.handle}
                         </Link>
                       ) : (
-                        <span className="text-text-tertiary">Removed account</span>
+                        <span className="text-text-tertiary">{t('Removed account')}</span>
                       )}
                       <span className="text-text-secondary tnum">
-                        {formatNumber(r.media)} media{r.comments ? `, ${formatNumber(r.comments)} comments` : ''}
+                        {r.comments ? t('{media} posts, {comments} comments', { media: formatNumber(r.media), comments: formatNumber(r.comments) }) : t('{media} posts', { media: formatNumber(r.media) })}
                       </span>
-                      <button type="button" onClick={() => setRawEntry(r)} className="text-text-secondary hover:text-text-primary text-[12px] font-mono hover:underline">
-                        view_json
+                      <button type="button" onClick={() => setRawEntry(r)} className="text-text-secondary hover:text-text-primary text-[0.75rem] hover:underline">
+                        {t('Raw data')}
                       </button>
                     </div>
                   </li>

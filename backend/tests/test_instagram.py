@@ -160,7 +160,7 @@ def ig_app(connection, db_url, meta):
 def ig_client_as(ig_app, connection):
     opened: list[TestClient] = []
 
-    def _make(member_id: str = "usr-priya", app=None, **overrides) -> TestClient:
+    def _make(member_id: str = "usr-mansi", app=None, **overrides) -> TestClient:
         app = app or ig_app(**overrides)
         client = TestClient(app, follow_redirects=False)
         client.__enter__()
@@ -174,7 +174,7 @@ def ig_client_as(ig_app, connection):
 
 @pytest.fixture
 def owner(ig_client_as) -> TestClient:
-    return ig_client_as("usr-priya")
+    return ig_client_as("usr-mansi")
 
 
 def start(client: TestClient) -> str:
@@ -339,7 +339,7 @@ def test_expired_unknown_and_missing_state(owner, connection, meta):
 
 def test_callback_must_come_from_the_initiating_session(owner, ig_client_as, ig_app, connection, meta):
     state = start(owner)
-    other = ig_client_as("usr-rahul")  # a different signed-in admin cannot complete Priya's flow
+    other = ig_client_as("usr-rahul")  # a different signed-in admin cannot complete Mansi's flow
     assert callback(other, code="good-code", state=state)["reason"] == "session_mismatch"
     state = start(owner)
     with TestClient(ig_app(), follow_redirects=False) as anonymous:
@@ -471,7 +471,7 @@ def test_rate_limits_are_not_retried(owner, meta):
 
 
 def test_manual_sync_cooldown(ig_client_as):
-    owner = ig_client_as("usr-priya", instagram_sync_cooldown_seconds=60)
+    owner = ig_client_as("usr-mansi", instagram_sync_cooldown_seconds=60)
     account = connect(owner)
     sync(owner, account)
     again = owner.post(api(f"/integrations/instagram/accounts/{account}/sync"))

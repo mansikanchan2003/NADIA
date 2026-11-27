@@ -1,38 +1,41 @@
 import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/components/ui/Icon';
+import { msg, useT } from '@/i18n/I18nContext';
 import { cn, formatDate, initials } from '@/lib/format';
 import type { ActivityActor, ActivityCategory, ActivityEntry, ActivityOutcome, ActivityTarget } from '@/types/activity';
 
 /* ------------------------------- Labels / options ------------------------------ */
 
+/** Labels are English source text (msg-marked): translate with t() where rendered; the CSV keeps English. */
+
 export const categoryLabels: Record<ActivityCategory, string> = {
-  data_sync: 'Data Sync & API',
-  campaigns: 'Campaigns',
-  content: 'Content',
-  ai: 'AI Intelligence',
-  reports: 'Reports',
-  leads: 'Leads & Comments',
-  security: 'Security & Accounts',
-  settings: 'Settings & Config',
+  data_sync: msg('Data sync'),
+  campaigns: msg('Campaigns'),
+  content: msg('Posts'),
+  ai: msg('AI'),
+  reports: msg('Reports'),
+  leads: msg('Leads and comments'),
+  security: msg('Security and accounts'),
+  settings: msg('Settings'),
 };
 
 export const outcomeLabels: Record<ActivityOutcome, string> = {
-  success: 'Success',
-  in_progress: 'In Progress',
-  warning: 'Warning',
-  failed: 'Failed',
-  resolved: 'Resolved',
+  success: msg('Done'),
+  in_progress: msg('Running'),
+  warning: msg('Needs attention'),
+  failed: msg('Failed'),
+  resolved: msg('Fixed'),
 };
 
 export type OutcomeFilter = ActivityOutcome | 'issues' | '';
 export type DateScope = 'period' | '7d' | 'today' | 'all';
 
 export const dateScopes: Record<DateScope, { label: string; from?: string; to?: string }> = {
-  period: { label: 'Oct 01 - 31, 2024', from: '2024-10-01', to: '2024-10-31' },
-  '7d': { label: 'Oct 25 - 31, 2024', from: '2024-10-25', to: '2024-10-31' },
-  today: { label: 'Oct 31, 2024 (Today)', from: '2024-10-31', to: '2024-10-31' },
-  all: { label: 'All retained events' },
+  period: { label: msg('Oct 1 – 31, 2024'), from: '2024-10-01', to: '2024-10-31' },
+  '7d': { label: msg('Last 7 days'), from: '2024-10-25', to: '2024-10-31' },
+  today: { label: msg('Today'), from: '2024-10-31', to: '2024-10-31' },
+  all: { label: msg('All time') },
 };
 
 export interface ActivityFilterState {
@@ -49,7 +52,7 @@ export const defaultFilters: ActivityFilterState = { search: '', category: '', o
 
 /* ------------------------------------ Time ------------------------------------ */
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const WEEKDAYS = [msg('Sunday'), msg('Monday'), msg('Tuesday'), msg('Wednesday'), msg('Thursday'), msg('Friday'), msg('Saturday')];
 
 /** "2024-10-31T10:30:14" → { date: "Oct 31, 2024", time: "10:30:14 AM IST" } (values are already IST). */
 export function formatIst(ts: string) {
@@ -60,6 +63,7 @@ export function formatIst(ts: string) {
   return { date: formatDate(ts), time: `${time} IST`, short: time };
 }
 
+/** English weekday (msg-marked); translate with t() where rendered. */
 export function weekdayLabel(isoDate: string) {
   const [y, m, d] = isoDate.split('-').map(Number);
   return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
@@ -70,33 +74,35 @@ export function weekdayLabel(isoDate: string) {
 const kindTones = {
   neutral: 'bg-surface-card-subtle text-text-secondary border border-border-strong',
   ai: 'bg-ai-subtle text-ai-accent border border-ai-border',
-  warning: 'bg-status-paused-subtle text-status-paused border border-[#FDE68A]',
+  warning: 'bg-status-paused-subtle text-status-paused border border-amber-800',
 };
 
 export function KindPill({ entry }: { entry: ActivityEntry }) {
   const iconClass = entry.kindTone === 'ai' ? 'text-ai-accent' : entry.kindTone === 'warning' ? 'text-status-paused' : entry.kindIconClass;
   return (
-    <span className={cn('inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold', kindTones[entry.kindTone])}>
-      <Icon name={entry.kindIcon} className={cn('text-[13px]', iconClass)} />
+    <span className={cn('inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[0.6875rem] font-semibold', kindTones[entry.kindTone])}>
+      <Icon name={entry.kindIcon} className={cn('text-[0.8125rem]', iconClass)} />
       <span>{entry.kind}</span>
     </span>
   );
 }
 
 const outcomeStyles: Record<ActivityOutcome, { pill: string; dot: string }> = {
-  success: { pill: 'bg-status-active-subtle text-status-active border border-[#A7F3D0]', dot: 'bg-status-active' },
+  success: { pill: 'bg-status-active-subtle text-status-active border border-emerald-800', dot: 'bg-status-active' },
   in_progress: { pill: 'bg-tertiary-fixed/30 text-tertiary border border-tertiary/20', dot: 'bg-tertiary animate-pulse' },
-  warning: { pill: 'bg-status-paused-subtle text-status-paused border border-[#FDE68A]', dot: 'bg-status-paused' },
+  warning: { pill: 'bg-status-paused-subtle text-status-paused border border-amber-800', dot: 'bg-status-paused' },
   failed: { pill: 'bg-error-container/60 text-error border border-error/20', dot: 'bg-error' },
-  resolved: { pill: 'bg-status-completed-subtle text-status-completed border border-[#BAE6FD]', dot: 'bg-status-completed' },
+  resolved: { pill: 'bg-status-completed-subtle text-status-completed border border-sky-800', dot: 'bg-status-completed' },
 };
 
+/** Friendly translated outcome; the record's own label (e.g. "Action Req.") is kept as a tooltip. */
 export function OutcomePill({ entry }: { entry: Pick<ActivityEntry, 'outcome' | 'outcomeLabel'> }) {
+  const t = useT();
   const s = outcomeStyles[entry.outcome];
   return (
-    <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap', s.pill)}>
+    <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.6875rem] font-semibold whitespace-nowrap', s.pill)} title={entry.outcomeLabel}>
       <span className={cn('w-1.5 h-1.5 rounded-full', s.dot)} />
-      <span>{entry.outcomeLabel ?? outcomeLabels[entry.outcome]}</span>
+      <span>{t(outcomeLabels[entry.outcome])}</span>
     </span>
   );
 }
@@ -110,32 +116,34 @@ export const outcomeTextClass: Record<ActivityOutcome, string> = {
 };
 
 export const rowTint: Partial<Record<ActivityOutcome, string>> = {
-  warning: 'bg-amber-50/20',
-  resolved: 'bg-amber-50/10',
-  failed: 'bg-red-50/30',
+  warning: 'bg-amber-900/20',
+  resolved: 'bg-amber-900/20',
+  failed: 'bg-rose-900/20',
 };
 
 export function ActorCell({ actor }: { actor?: ActivityActor }) {
-  if (!actor) return <span className="text-text-tertiary text-[12px]">Unknown actor</span>;
+  const t = useT();
+  if (!actor) return <span className="text-text-tertiary text-[0.75rem]">{t('Unknown')}</span>;
   if (actor.kind === 'member') {
     return (
       <div className="flex items-center gap-1.5">
-        <span className="w-4 h-4 rounded-full bg-surface-container-high text-[9px] font-bold flex items-center justify-center shrink-0">{initials(actor.name)}</span>
-        <span className="text-text-secondary font-medium text-[12px]">{actor.shortLabel}</span>
+        <span className="w-4 h-4 rounded-full bg-surface-container-high text-[0.5625rem] font-bold flex items-center justify-center shrink-0">{initials(actor.name)}</span>
+        <span className="text-text-secondary font-medium text-[0.75rem]">{actor.shortLabel}</span>
       </div>
     );
   }
   return (
     <div className="flex items-center gap-1.5">
-      <Icon name={actor.icon ?? 'memory'} className={cn('text-[15px]', actor.kind === 'ai' ? 'text-ai-accent' : 'text-text-tertiary')} />
-      <span className="text-text-secondary text-[12px]">{actor.shortLabel}</span>
+      <Icon name={actor.icon ?? 'memory'} className={cn('text-[0.9375rem]', actor.kind === 'ai' ? 'text-ai-accent' : 'text-text-tertiary')} />
+      <span className="text-text-secondary text-[0.75rem]">{actor.shortLabel}</span>
     </div>
   );
 }
 
 export function TargetChip({ target }: { target: ActivityTarget }) {
+  const t = useT();
   const cls = cn(
-    'font-mono text-[11px] bg-surface-canvas border border-border-strong px-2 py-0.5 rounded',
+    'text-[0.75rem] bg-surface-canvas px-2 py-0.5 rounded-full',
     target.emphasis === 'strong' && 'font-semibold text-text-primary',
     target.emphasis === 'warning' && 'text-status-paused font-semibold',
     !target.emphasis && 'text-text-secondary',
@@ -145,8 +153,8 @@ export function TargetChip({ target }: { target: ActivityTarget }) {
     <Link
       to={target.to}
       onClick={(e: MouseEvent) => e.stopPropagation()}
-      className={cn(cls, 'hover:border-text-secondary hover:text-text-primary transition-colors')}
-      title={target.module ? `Open ${target.module}` : undefined}
+      className={cn(cls, 'hover:text-text-primary hover:underline transition-colors')}
+      title={target.module ? t('Open {name}', { name: target.module }) : undefined}
     >
       {target.label}
     </Link>
@@ -182,12 +190,12 @@ export function downloadActivityCsv(entries: ActivityEntry[], actorLookup: (id: 
       .map(csvCell)
       .join(',');
   });
-  const csv = ['# InstaBoard audit log export - DEMO DATA generated in your browser from prototype sample records (not retrieved from Meta or any server)', header.join(','), ...lines].join('\n');
+  const csv = ['# SocialBoard audit log export - DEMO DATA generated in your browser from prototype sample records (not retrieved from Meta or any server)', header.join(','), ...lines].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'instaboard-audit-log-demo.csv';
+  a.download = 'socialboard-audit-log-demo.csv';
   document.body.appendChild(a);
   a.click();
   a.remove();

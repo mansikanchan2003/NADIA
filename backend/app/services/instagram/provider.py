@@ -1,6 +1,19 @@
-"""HTTP client for the Instagram API with Instagram Login (Business Login for Instagram).
+"""HTTP client for the Instagram platform, in either of Meta's two login setups.
 
-Endpoints (verified against developers.facebook.com/docs/instagram-platform, Oct 2026):
+**Unified login** (``INSTAGRAM_CONFIG_ID`` set — the only setup Meta offers to apps created since late 2026;
+developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login, checked Nov 2026):
+
+* ``https://www.facebook.com/dialog/oauth``  — Facebook Login for Business dialog: ``client_id`` (Meta app ID),
+  ``config_id``, ``redirect_uri``, ``response_type=code``, ``state``; no ``scope`` (permissions live in the config)
+* ``https://graph.facebook.com/<version>/oauth/access_token`` — code → Business Integration System User token
+  (no short/long-lived exchange; its expiry is fixed by the configuration)
+* ``https://graph.facebook.com/<version>/debug_token``  — granted scopes and expiry of that token
+* ``https://graph.facebook.com/<version>/me/assigned_instagram_accounts`` — the Instagram accounts the client picked
+  (``/me`` is the system user, never the Instagram account)
+* ``https://graph.facebook.com/<version>/<IG_ID>`` and ``/<IG_ID>/media``, ``/<MEDIA_ID>/insights``,
+  ``/<IG_ID>/insights``, ``/<MEDIA_ID>/comments``
+
+**Instagram login** (legacy; older apps only), verified Oct 2026:
 
 * ``https://www.instagram.com/oauth/authorize``     — authorization window (code, valid 1 h, single use)
 * ``https://api.instagram.com/oauth/access_token``  — code → short-lived token (POST, form body)
@@ -33,8 +46,16 @@ from app.core.config import Settings
 AUTHORIZE_URL = "https://www.instagram.com/oauth/authorize"
 TOKEN_URL = "https://api.instagram.com/oauth/access_token"
 GRAPH_HOST = "https://graph.instagram.com"
+FB_DIALOG_URL = "https://www.facebook.com/dialog/oauth"
+FB_GRAPH_HOST = "https://graph.facebook.com"
 
-logger = logging.getLogger("instaboard.instagram")
+# Profile fields per setup: graph.instagram.com /me knows user_id / account_type; the Facebook-host IG User node does not.
+INSTAGRAM_LOGIN_PROFILE_FIELDS = ["id", "user_id", "username", "name", "account_type", "profile_picture_url", "followers_count",
+                                  "follows_count", "media_count"]
+UNIFIED_PROFILE_FIELDS = ["id", "username", "name", "profile_picture_url", "followers_count", "follows_count", "media_count"]
+MAX_ASSIGNED_ACCOUNTS = 50
+
+logger = logging.getLogger("socialboard.instagram")
 # httpx logs full request URLs (which carry access_token / client_secret query parameters) at INFO.
 for _noisy in ("httpx", "httpcore"):
     logging.getLogger(_noisy).setLevel(logging.WARNING)
@@ -76,6 +97,14 @@ class ShortLivedToken:
     access_token: str = field(repr=False)
     user_id: str | None
     permissions: list[str]
+
+
+@dataclass
+class TokenInfo:
+    """``debug_token`` result for a Unified-login token."""
+    scopes: list[str]
+    expires_at: int | None  # unix seconds; None = does not expire (Meta reports 0)
+    is_valid: bool
 
 
 @dataclass
@@ -143,6 +172,8 @@ class InstagramClient:
         if not settings.instagram_enabled:
             raise RuntimeError("Instagram integration is not configured")
         self._settings = settings
+        self._unified = settings.instagram_login_flow == "unified"
+        self._host = FB_GRAPH_HOST if self._unified else GRAPH_HOST
         self._version = settings.instagram_graph_api_version
         self._sleep = sleep
         self._http = httpx.Client(transport=transport, timeout=httpx.Timeout(settings.instagram_http_timeout_seconds),
@@ -152,11 +183,29 @@ class InstagramClient:
     def api_version(self) -> str:
         return self._version or ""
 
+    @property
+    def unified(self) -> bool:
+        return self._unified
+
+    @property
+    def supports_refresh(self) -> bool:
+        """Only legacy Instagram-login tokens have a refresh endpoint."""
+        return not self._unified
+
     def close(self) -> None:
         self._http.close()
 
     # ------------------------------------------------------------------ OAuth
     def authorize_url(self, state: str) -> str:
+        if self._unified:
+            params = {
+                "client_id": self._settings.instagram_app_id,
+                "config_id": self._settings.instagram_config_id,
+                "redirect_uri": self._settings.instagram_redirect_uri,
+                "response_type": "code",
+                "state": state,
+            }
+            return f"{FB_DIALOG_URL}?{urlencode(params)}"
         params = {
             "client_id": self._settings.instagram_app_id,
             "redirect_uri": self._settings.instagram_redirect_uri,
@@ -186,6 +235,53 @@ class InstagramClient:
         user_id = body.get("user_id")
         return ShortLivedToken(access_token=token, user_id=str(user_id) if user_id is not None else None, permissions=list(perms))
 
+    # ------------------------------------------------------------------ Unified login
+    def exchange_code_unified(self, code: str) -> str:
+        """Code → Business Integration System User access token."""
+        params = {
+            "client_id": self._settings.instagram_app_id,
+            "client_secret": self._secret,
+            "redirect_uri": self._settings.instagram_redirect_uri,
+            "code": code,
+        }
+        # codes are single-use: never retry
+        body = self._request("GET", f"{FB_GRAPH_HOST}/{self._version}/oauth/access_token", params=params, retry=False)
+        token = body.get("access_token")
+        if not isinstance(token, str) or not token:
+            raise ProviderError("bad_response")
+        return token
+
+    def inspect_token(self, token: str) -> TokenInfo:
+        """Granted scopes and expiry via ``debug_token`` (authenticated with the app access token)."""
+        app_token = f"{self._settings.instagram_app_id}|{self._secret}"
+        body = self._request("GET", f"{FB_GRAPH_HOST}/{self._version}/debug_token",
+                             params={"input_token": token, "access_token": app_token})
+        data = body.get("data")
+        if not isinstance(data, dict):
+            raise ProviderError("bad_response")
+        scopes = data.get("scopes")
+        scopes = [str(s) for s in scopes] if isinstance(scopes, list) else []
+        expires = data.get("expires_at")
+        expires_at = int(expires) if isinstance(expires, int | float) and expires > 0 else None
+        valid = bool(data.get("is_valid"))
+        if data.get("app_id") is not None and str(data["app_id"]) != str(self._settings.instagram_app_id):
+            valid = False  # issued to another app
+        return TokenInfo(scopes=scopes, expires_at=expires_at, is_valid=valid)
+
+    def assigned_instagram_accounts(self, token: str) -> list[dict]:
+        """Instagram professional accounts the client selected in the Unified-login dialog."""
+        accounts: list[dict] = []
+        after: str | None = None
+        while len(accounts) < MAX_ASSIGNED_ACCOUNTS:
+            params = {"fields": "id,username", "limit": "25"}
+            if after:
+                params["after"] = after
+            page, after = self._page(self._graph("GET", "me/assigned_instagram_accounts", token, params))
+            accounts.extend(page)
+            if after is None:
+                break
+        return accounts[:MAX_ASSIGNED_ACCOUNTS]
+
     def exchange_long_lived(self, short_token: str) -> LongLivedToken:
         body = self._request("GET", f"{GRAPH_HOST}/access_token",
                              params={"grant_type": "ig_exchange_token", "client_secret": self._secret, "access_token": short_token})
@@ -197,6 +293,12 @@ class InstagramClient:
         return self._long_lived(body)
 
     # ------------------------------------------------------------------ Graph reads
+    def profile(self, token: str, ig_user_id: str) -> dict[str, Any]:
+        """Profile of the connected professional account (``/<IG_ID>`` with Unified login, ``/me`` otherwise)."""
+        if self._unified:
+            return self._graph("GET", ig_user_id, token, {"fields": ",".join(UNIFIED_PROFILE_FIELDS)})
+        return self.me(token, INSTAGRAM_LOGIN_PROFILE_FIELDS)
+
     def me(self, token: str, fields: list[str]) -> dict[str, Any]:
         body = self._graph("GET", "me", token, {"fields": ",".join(fields)})
         if isinstance(body.get("data"), list) and body["data"]:
@@ -237,7 +339,55 @@ class InstagramClient:
         body = self._graph("GET", f"{media_id}/comments", token, {"fields": fields, "limit": str(limit)})
         return self._data(body)
 
+    # ------------------------------------------------------------------ content publishing
+    # POST /<IG_ID>/media (container) → poll /<CONTAINER_ID>?fields=status_code → POST /<IG_ID>/media_publish.
+    # Media is fetched by Meta from public URLs (developers.facebook.com/documentation/instagram-platform/content-publishing).
+    def create_container(self, token: str, ig_user_id: str, params: dict[str, str]) -> str:
+        # Not retried in-request: a duplicate unpublished container is harmless but wastes the 400/24 h container quota;
+        # the publishing job retries on its own schedule instead.
+        body = self._graph_post(f"{ig_user_id}/media", token, params, retry=False)
+        container_id = body.get("id")
+        if not isinstance(container_id, str | int) or not str(container_id):
+            raise ProviderError("bad_response")
+        return str(container_id)
+
+    def container_status(self, token: str, container_id: str) -> tuple[str, str | None]:
+        """(status_code, status) — status_code is EXPIRED, ERROR, FINISHED, IN_PROGRESS or PUBLISHED."""
+        body = self._graph("GET", container_id, token, {"fields": "status_code,status"})
+        code = body.get("status_code")
+        if not isinstance(code, str):
+            raise ProviderError("bad_response")
+        status = body.get("status")
+        return code.upper(), (str(status)[:200] if status else None)
+
+    def publish_container(self, token: str, ig_user_id: str, creation_id: str) -> str:
+        body = self._graph_post(f"{ig_user_id}/media_publish", token, {"creation_id": creation_id}, retry=False)  # never twice
+        media_id = body.get("id")
+        if not isinstance(media_id, str | int) or not str(media_id):
+            raise ProviderError("bad_response")
+        return str(media_id)
+
+    def media_permalink(self, token: str, media_id: str) -> str | None:
+        body = self._graph("GET", media_id, token, {"fields": "permalink"})
+        link = body.get("permalink")
+        return link if isinstance(link, str) and link.startswith("https://") else None
+
+    def publishing_limit(self, token: str, ig_user_id: str) -> dict[str, int | None]:
+        body = self._graph("GET", f"{ig_user_id}/content_publishing_limit", token, {"fields": "quota_usage,config"})
+        rows = self._data(body)
+        row = rows[0] if rows else {}
+        config = row.get("config") if isinstance(row.get("config"), dict) else {}
+
+        def num(value: object) -> int | None:
+            return int(value) if isinstance(value, int | float) and value >= 0 else None
+
+        return {"quota_usage": num(row.get("quota_usage")), "quota_total": num(config.get("quota_total")),
+                "quota_duration": num(config.get("quota_duration"))}
+
     # ------------------------------------------------------------------ plumbing
+    def _graph_post(self, path: str, token: str, data: dict[str, str], *, retry: bool = True) -> dict:
+        return self._request("POST", f"{self._host}/{self._version}/{path}", params={"access_token": token}, data=data, retry=retry)
+
     @property
     def _secret(self) -> str:
         assert self._settings.instagram_app_secret is not None
@@ -269,11 +419,12 @@ class InstagramClient:
         return LongLivedToken(access_token=token, expires_in=int(expires) if isinstance(expires, int | float) else None)
 
     def _graph(self, method: str, path: str, token: str, params: dict[str, str]) -> dict:
-        return self._request(method, f"{GRAPH_HOST}/{self._version}/{path}", params={**params, "access_token": token})
+        return self._request(method, f"{self._host}/{self._version}/{path}", params={**params, "access_token": token})
 
     def _request(self, method: str, url: str, *, params: dict | None = None, data: dict | None = None, retry: bool = True) -> dict:
         attempts = 1 + (self._settings.instagram_http_max_retries if retry else 0)
-        endpoint = url.split("?")[0].replace(GRAPH_HOST, "").replace(f"/{self._version}/", "/")  # for logs: no ids/tokens
+        endpoint = (url.split("?")[0].replace(GRAPH_HOST, "").replace(FB_GRAPH_HOST, "")
+                    .replace(f"/{self._version}/", "/"))  # for logs: no ids/tokens
         last: ProviderError | None = None
         for attempt in range(attempts):
             if attempt:  # exponential backoff with jitter (in-request retries; job-level retries come on top)

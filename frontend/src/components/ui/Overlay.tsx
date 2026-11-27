@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useT } from '@/i18n/I18nContext';
 import { cn } from '@/lib/format';
 import { Icon } from './Icon';
 
@@ -79,12 +80,13 @@ export function Modal({
   children: ReactNode;
   className?: string;
 }) {
+  const t = useT();
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useOverlay(open, onClose, panelRef);
   if (!open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 bg-navy/40 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={panelRef}
         role="dialog"
@@ -96,8 +98,8 @@ export function Modal({
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-border-strong">
           <div className="flex items-start gap-3 min-w-0">
             {icon && (
-              <div className="w-9 h-9 rounded-lg bg-primary-container/15 text-primary flex items-center justify-center shrink-0">
-                <Icon name={icon} className="text-[20px]" />
+              <div className="w-9 h-9 rounded-full bg-primary-container/15 text-primary flex items-center justify-center shrink-0">
+                <Icon name={icon} className="text-[1.25rem]" />
               </div>
             )}
             <div className="min-w-0">
@@ -107,8 +109,8 @@ export function Modal({
               {subtitle && <p className="text-body-sm text-text-secondary mt-0.5">{subtitle}</p>}
             </div>
           </div>
-          <button type="button" onClick={onClose} className="p-1 rounded text-text-secondary hover:text-text-primary hover:bg-surface-canvas" aria-label="Close dialog">
-            <Icon name="close" className="text-[20px]" />
+          <button type="button" onClick={onClose} className="p-1 rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-canvas" aria-label={t('Close')}>
+            <Icon name="close" className="text-[1.25rem]" />
           </button>
         </div>
         <div className="px-5 py-4 overflow-y-auto custom-scrollbar flex-1">{children}</div>
@@ -139,19 +141,20 @@ export function Drawer({
   children: ReactNode;
   headerExtra?: ReactNode;
 }) {
+  const t = useT();
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useOverlay(open, onClose, panelRef);
   if (!open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-xs flex justify-end animate-fade-in" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 bg-navy/30 backdrop-blur-xs flex justify-end animate-fade-in" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={cn('h-full bg-surface-card border-l border-border-strong shadow-2xl flex flex-col animate-slide-in-right outline-none', width)}
+        className={cn('h-full bg-surface-card border-l border-border-strong sm:rounded-l-xl shadow-2xl flex flex-col animate-slide-in-right outline-none', width)}
       >
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border-strong">
           <div className="min-w-0">
@@ -161,12 +164,12 @@ export function Drawer({
             {subtitle && <div className="text-body-sm text-text-secondary mt-0.5">{subtitle}</div>}
             {headerExtra}
           </div>
-          <button type="button" onClick={onClose} className="p-1 rounded text-text-secondary hover:text-text-primary hover:bg-surface-canvas" aria-label="Close panel">
-            <Icon name="close" className="text-[20px]" />
+          <button type="button" onClick={onClose} className="p-1 rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-canvas" aria-label={t('Close')}>
+            <Icon name="close" className="text-[1.25rem]" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto custom-scrollbar px-5 py-4">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-border-strong bg-surface-canvas flex items-center justify-end gap-2 flex-wrap">{footer}</div>}
+        {footer && <div className="px-5 py-3 border-t border-border-strong bg-surface-canvas sm:rounded-bl-xl flex items-center justify-end gap-2 flex-wrap">{footer}</div>}
       </div>
     </div>,
     document.body,

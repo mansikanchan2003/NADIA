@@ -1,7 +1,15 @@
+import { msg, type Translate } from '@/i18n/I18nContext';
 import { formatDate } from '@/lib/format';
 import type { Campaign, CampaignMetrics, CampaignObjective, CampaignStatus } from '@/types/domain';
 
 export const OBJECTIVES: CampaignObjective[] = ['Lead Generation', 'Awareness', 'Engagement'];
+
+/** Display labels for objectives (stored values stay in English). */
+export const OBJECTIVE_LABEL: Record<CampaignObjective, string> = {
+  'Lead Generation': msg('Get leads'),
+  Awareness: msg('Awareness'),
+  Engagement: msg('Engagement'),
+};
 
 export const STATUS_ORDER: CampaignStatus[] = ['active', 'scheduled', 'paused', 'completed', 'draft'];
 
@@ -30,7 +38,7 @@ export const REGION_OPTIONS = [
   'Punjab',
 ];
 
-export const AGE_GROUP_OPTIONS = ['25–34 (Highest operator conversion)', '18–44 (Broad distribution)', '18–24 (Students / first job)', '35–44 (Established retailers)'];
+export const AGE_GROUP_OPTIONS = [msg('25–34 (Highest operator conversion)'), msg('18–44 (Broad distribution)'), msg('18–24 (Students / first job)'), msg('35–44 (Established retailers)')];
 
 /** Report detail export (rep-2024-884) covers the SBI CSP campaigns. */
 export const SBI_CSP_REPORT_ID = 'rep-2024-884';
@@ -42,14 +50,14 @@ export function pctDelta(current: number | undefined, baseline: number | undefin
   return ((current - baseline) / baseline) * 100;
 }
 
-export function campaignDurationLabel(c: Pick<Campaign, 'startDate' | 'endDate'>): string {
+export function campaignDurationLabel(c: Pick<Campaign, 'startDate' | 'endDate'>, t: Translate): string {
   if (!c.startDate && !c.endDate) return '—';
   if (c.startDate && c.endDate) return `${formatDate(c.startDate, { year: false })} – ${formatDate(c.endDate)}`;
-  return c.startDate ? `From ${formatDate(c.startDate)}` : `Until ${formatDate(c.endDate)}`;
+  return c.startDate ? t('From {date}', { date: formatDate(c.startDate) }) : t('Until {date}', { date: formatDate(c.endDate) });
 }
 
-export function creativesLabel(c: Campaign): string {
-  return c.creativesNote ?? `${c.creativesCount} Creative${c.creativesCount === 1 ? '' : 's'}`;
+export function creativesLabel(c: Campaign, t: Translate): string {
+  return c.creativesNote ?? t('Posts: {count}', { count: c.creativesCount });
 }
 
 export const codeNumber = (c: Campaign) => Number(c.code.replace(/\D/g, '')) || 0;
@@ -70,7 +78,7 @@ export function parseHashtags(raw: string): string[] {
 }
 
 /** Client-side CSV of the given campaigns (demo data only). */
-export function downloadCampaignsCsv(rows: Campaign[], filename = 'instaboard-campaigns-demo.csv') {
+export function downloadCampaignsCsv(rows: Campaign[], filename = 'socialboard-campaigns-demo.csv') {
   const header = ['Code', 'Name', 'Objective', 'Status', 'Start', 'End', 'Views', 'Reach', 'Engagement %', 'Leads', 'Conversion %', 'Budget INR', 'Regions', 'Hashtags'];
   const esc = (v: string | number | null | undefined) => {
     const s = v === null || v === undefined ? '' : String(v);
@@ -96,7 +104,7 @@ export function downloadCampaignsCsv(rows: Campaign[], filename = 'instaboard-ca
       .map(esc)
       .join(','),
   );
-  const csv = ['# Eko InstaBoard demo data - not retrieved from Instagram', header.join(','), ...lines].join('\n');
+  const csv = ['# Eko SocialBoard demo data - not retrieved from Instagram', header.join(','), ...lines].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -123,6 +131,7 @@ export interface CampaignFormValues {
   primaryAgeGroup: string;
 }
 
+/** Error values are English source text (msg-marked); translate with t() when shown. */
 export type CampaignFormErrors = Partial<Record<keyof CampaignFormValues, string>>;
 
 export function emptyCampaignForm(accountId = ''): CampaignFormValues {
@@ -149,16 +158,16 @@ const isNonNegativeNumber = (v: string) => v.trim() === '' || (/^\d+(\.\d+)?$/.t
 /** Validates the basics; `requireDates` is set when scheduling (drafts may leave dates empty). */
 export function validateCampaignForm(v: CampaignFormValues, opts: { requireDates?: boolean; requireAccount?: boolean } = {}): CampaignFormErrors {
   const e: CampaignFormErrors = {};
-  if (!v.name.trim()) e.name = 'Campaign name is required.';
-  else if (v.name.trim().length > 80) e.name = 'Keep the name under 80 characters.';
+  if (!v.name.trim()) e.name = msg('Add a campaign name.');
+  else if (v.name.trim().length > 80) e.name = msg('Keep the name under 80 characters.');
   if (opts.requireDates) {
-    if (!v.startDate) e.startDate = 'Start date is required to schedule.';
-    if (!v.endDate) e.endDate = 'End date is required to schedule.';
+    if (!v.startDate) e.startDate = msg('Add a start date to schedule.');
+    if (!v.endDate) e.endDate = msg('Add an end date to schedule.');
   }
-  if (v.startDate && v.endDate && v.endDate < v.startDate) e.endDate = 'End date must be on or after the start date.';
-  if (opts.requireAccount && !v.accountId) e.accountId = 'Select a connected Instagram account.';
-  if (!isNonNegativeNumber(v.budget)) e.budget = 'Enter a positive amount in ₹ (numbers only).';
-  if (!isNonNegativeNumber(v.leadGoal)) e.leadGoal = 'Enter a whole number.';
+  if (v.startDate && v.endDate && v.endDate < v.startDate) e.endDate = msg('End date must be after the start date.');
+  if (opts.requireAccount && !v.accountId) e.accountId = msg('Pick a connected Instagram account.');
+  if (!isNonNegativeNumber(v.budget)) e.budget = msg('Enter an amount in ₹ (numbers only).');
+  if (!isNonNegativeNumber(v.leadGoal)) e.leadGoal = msg('Enter a whole number.');
   return e;
 }
 

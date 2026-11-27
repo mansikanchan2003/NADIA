@@ -1,3 +1,4 @@
+import { msg } from '@/i18n/I18nContext';
 import type { Tone } from '@/components/ui/Badge';
 import type { InstagramConnection } from '@/types/instagram';
 
@@ -10,49 +11,55 @@ export function connectionUiState(c: InstagramConnection): LiveUiState {
   return 'connected';
 }
 
+/** All labels below are English source text (msg); render them with t(). */
 export const liveStateMeta: Record<LiveUiState, { label: string; tone: Tone; icon: string }> = {
-  not_connected: { label: 'Not connected', tone: 'neutral', icon: 'link_off' },
-  connecting: { label: 'Connecting…', tone: 'scheduled', icon: 'progress_activity' },
-  connected: { label: 'Connected', tone: 'active', icon: 'check_circle' },
-  needs_reauth: { label: 'Needs reauthorization', tone: 'amber', icon: 'key' },
-  error: { label: 'Error', tone: 'error', icon: 'error' },
+  not_connected: { label: msg('Not connected'), tone: 'neutral', icon: 'link_off' },
+  connecting: { label: msg('Connecting…'), tone: 'scheduled', icon: 'progress_activity' },
+  connected: { label: msg('Connected'), tone: 'active', icon: 'check_circle' },
+  needs_reauth: { label: msg('Needs new login'), tone: 'amber', icon: 'key' },
+  error: { label: msg('Error'), tone: 'error', icon: 'error' },
 };
 
 /** Messages for the callback redirect `?instagram=error&reason=…` (only these codes are ever shown). */
 export const callbackReasons: Record<string, { title: string; detail: string }> = {
-  access_denied: { title: 'Authorization cancelled', detail: 'Instagram did not grant access because the request was declined. Nothing was connected.' },
-  authorization_failed: { title: 'Instagram returned an error', detail: 'The authorization could not be completed. Try again in a moment.' },
-  invalid_state: { title: 'Connection link not recognised', detail: 'Start the connection again from this page (links are single-use and tied to your session).' },
-  state_expired: { title: 'Connection attempt expired', detail: 'The authorization took longer than 10 minutes. Start again.' },
-  state_used: { title: 'Already processed', detail: 'This authorization response was already used. Refresh the page to see the account.' },
-  session_mismatch: { title: 'Different session', detail: 'Finish the Instagram authorization in the same browser session that started it, while signed in.' },
-  forbidden: { title: 'Permission required', detail: 'Only workspace owners and admins can connect Instagram accounts.' },
-  invalid_callback: { title: 'Incomplete response', detail: 'Instagram did not return an authorization code. Try again.' },
-  exchange_failed: { title: 'Could not complete sign-in', detail: 'The authorization code could not be exchanged for an access token. Try again.' },
-  permission_missing: { title: 'Basic permission not granted', detail: 'InstaBoard needs at least instagram_business_basic to read the account. Reconnect and allow it.' },
-  not_professional: { title: 'Professional account required', detail: 'Only Instagram Business or Creator accounts can be connected.' },
-  account_mismatch: { title: 'Account check failed', detail: 'The authorized account could not be verified. Nothing was connected.' },
-  rate_limited: { title: 'Instagram rate limit reached', detail: 'Wait a few minutes and try again.' },
-  provider_unavailable: { title: 'Instagram is unavailable', detail: 'Instagram did not respond in time. Try again shortly.' },
-  integration_disabled: { title: 'Integration not configured', detail: 'The server has no Instagram app credentials configured.' },
+  access_denied: { title: msg('Authorization cancelled'), detail: msg('The request was declined. Nothing was connected.') },
+  authorization_failed: { title: msg('Instagram returned an error'), detail: msg('The authorization could not be completed. Try again in a moment.') },
+  invalid_state: { title: msg('Connection link not recognised'), detail: msg('Please start again from this page.') },
+  state_expired: { title: msg('Connection attempt expired'), detail: msg('It took longer than 10 minutes. Please start again.') },
+  state_used: { title: msg('Already processed'), detail: msg('Refresh the page to see the account.') },
+  session_mismatch: { title: msg('Different session'), detail: msg('Finish the login in the same browser where you started it.') },
+  forbidden: { title: msg('Permission required'), detail: msg('Only workspace owners and admins can connect Instagram accounts.') },
+  invalid_callback: { title: msg('Incomplete response'), detail: msg('Instagram did not return an authorization code. Try again.') },
+  exchange_failed: { title: msg('Could not complete sign-in'), detail: msg('Instagram did not finish the login. Try again.') },
+  permission_missing: { title: msg('Basic permission not granted'), detail: msg('SocialBoard needs the basic profile permission. Reconnect and allow it.') },
+  not_professional: { title: msg('Professional account required'), detail: msg('Only Instagram Business or Creator accounts can be connected.') },
+  account_mismatch: { title: msg('Account check failed'), detail: msg('The authorized account could not be verified. Nothing was connected.') },
+  rate_limited: { title: msg('Instagram rate limit reached'), detail: msg('Wait a few minutes and try again.') },
+  provider_unavailable: { title: msg('Instagram is unavailable'), detail: msg('Instagram did not respond in time. Try again shortly.') },
+  integration_disabled: { title: msg('Integration not configured'), detail: msg('The server has no Instagram app credentials configured.') },
+  no_instagram_account: { title: msg('No Instagram account selected'), detail: msg('Connect again and choose at least one Instagram Business or Creator account.') },
 };
 
 export const scopeDescriptions: Record<string, string> = {
-  instagram_business_basic: 'Profile (username, name, picture, follower and media counts) and your media list. Required.',
-  instagram_business_manage_insights: 'Read insights: views, reach, likes, comments, shares, saves and account-level totals.',
-  instagram_business_manage_comments: 'Read comments on your media. (This Meta permission also allows replying/deleting; InstaBoard only reads.)',
+  instagram_business_basic: msg('Your profile and list of posts. Required.'),
+  instagram_business_manage_insights: msg('Views, reach, likes, comments, shares and saves.'),
+  instagram_business_manage_comments: msg('Comments on your posts. SocialBoard only reads them.'),
+  // Meta Unified login names for the same permissions.
+  instagram_basic: msg('Your profile and list of posts. Required.'),
+  instagram_manage_insights: msg('Views, reach, likes, comments, shares and saves.'),
+  instagram_manage_comments: msg('Comments on your posts. SocialBoard only reads them.'),
 };
 
 export const metricLabels: Record<string, string> = {
-  views: 'Views',
-  reach: 'Reach',
-  likes: 'Likes',
-  comments: 'Comments',
-  shares: 'Shares',
-  saved: 'Saves',
-  saves: 'Saves',
-  total_interactions: 'Interactions',
-  accounts_engaged: 'Accounts engaged',
+  views: msg('Views'),
+  reach: msg('People reached'),
+  likes: msg('Likes'),
+  comments: msg('Comments'),
+  shares: msg('Shares'),
+  saved: msg('Saves'),
+  saves: msg('Saves'),
+  total_interactions: msg('Interactions'),
+  accounts_engaged: msg('Accounts engaged'),
 };
 
 /** "Oct 11, 2026, 14:05" in the viewer's locale; '—' for null. */

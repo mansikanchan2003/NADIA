@@ -1,4 +1,5 @@
 import { contentTypeLabel } from '@/features/dashboard/selectors';
+import { msg } from '@/i18n/I18nContext';
 import type { ContentItem, Lead, LeadSource, LeadStatus } from '@/types/domain';
 
 /** A lead with its campaign / content source resolved for display, filtering and export. */
@@ -10,11 +11,12 @@ export interface LeadRow extends Lead {
 export const leadStatuses: LeadStatus[] = ['new', 'contacted', 'qualified', 'converted', 'lost'];
 
 const sourceLabels: Record<LeadSource, string> = {
-  comment: 'Instagram comment',
-  dm: 'Instagram DM',
-  bio_link: 'Bio link form',
-  profile_visit: 'Profile visit',
+  comment: msg('Instagram comment'),
+  dm: msg('Instagram DM'),
+  bio_link: msg('Bio link form'),
+  profile_visit: msg('Profile visit'),
 };
+/** English source label (msg-marked): translate with t() where rendered; CSV exports keep English. */
 export const leadSourceLabel = (s: LeadSource) => sourceLabels[s];
 
 /** "Reel: Daily Income of Eko CSP Mitra" */
@@ -30,9 +32,9 @@ export function minutesAgo(label: string): number {
 
 /** Score chip colours from the export: emerald for converted, amber for 90+, slate otherwise. */
 export function scoreChipClass(score: number, status: LeadStatus): string {
-  if (status === 'converted') return 'bg-emerald-100 text-status-active';
-  if (score >= 90) return 'bg-amber-100 text-on-primary-container';
-  if (score >= 70) return 'bg-slate-100 text-text-primary';
+  if (status === 'converted') return 'bg-emerald-900/40 text-status-active';
+  if (score >= 90) return 'bg-amber-900/40 text-amber-300';
+  if (score >= 70) return 'bg-slate-800 text-text-primary';
   return 'bg-surface-card-subtle text-text-secondary';
 }
 

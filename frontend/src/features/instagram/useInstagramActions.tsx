@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { ConfirmModal } from '@/features/settings/settingsUi';
 import { useMutation } from '@/hooks/useMutation';
+import { useT, type Translate } from '@/i18n/I18nContext';
 import { ApiError } from '@/lib/api/client';
 import { instagramService } from '@/services/instagram';
 import type { InstagramConnection } from '@/types/instagram';
@@ -9,18 +10,19 @@ import type { InstagramConnection } from '@/types/instagram';
 /** Every query that shows live Instagram data (accounts, media, insights, dashboard card). */
 export const INSTAGRAM_QUERY_KEYS = ['instagram', 'dashboard'];
 
-function describeError(err: Error): { title: string; description: string } {
+function describeError(err: Error, t: Translate): { title: string; description: string } {
   if (err instanceof ApiError) {
-    if (err.status === 429) return { title: 'Please wait', description: err.message || 'Too many requests — try again shortly.' };
-    if (err.status === 403) return { title: 'Permission denied', description: err.message };
-    if (err.status === 409) return { title: 'Not possible right now', description: err.message };
-    if (err.status === 503) return { title: 'Integration not configured', description: err.message };
+    if (err.status === 429) return { title: t('Please wait'), description: err.message || t('Too many tries. Try again soon.') };
+    if (err.status === 403) return { title: t('Not allowed'), description: err.message };
+    if (err.status === 409) return { title: t('Not possible right now'), description: err.message };
+    if (err.status === 503) return { title: t('Instagram is not set up'), description: err.message };
   }
-  return { title: 'Instagram request failed', description: err.message };
+  return { title: t('Instagram request failed'), description: err.message };
 }
 
 /** Connect (redirects to Instagram) and Disconnect (with confirmation). Syncing: see ``useSyncState``. */
 export function useInstagramActions(opts: { onDisconnected?: () => void } = {}) {
+  const t = useT();
   const toast = useToast();
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState<InstagramConnection | null>(null);
@@ -35,7 +37,7 @@ export function useInstagramActions(opts: { onDisconnected?: () => void } = {}) 
       window.location.assign(url.toString()); // official Instagram authorization window
     } catch (err) {
       setConnecting(false);
-      toast({ tone: 'error', ...describeError(err instanceof Error ? err : new Error(String(err))) });
+      toast({ tone: 'error', ...describeError(err instanceof Error ? err : new Error(String(err)), t) });
     }
   };
 
@@ -43,10 +45,10 @@ export function useInstagramActions(opts: { onDisconnected?: () => void } = {}) 
     invalidate: INSTAGRAM_QUERY_KEYS,
     onSuccess: (c) => {
       setDisconnecting(null);
-      toast({ title: `@${c.username} disconnected`, description: 'The access token and the data fetched for this account were deleted from InstaBoard.' });
+      toast({ title: t('@{handle} disconnected', { handle: c.username }), description: t('Its login and fetched data were deleted from SocialBoard.') });
       opts.onDisconnected?.();
     },
-    onError: (err) => toast({ tone: 'error', ...describeError(err) }),
+    onError: (err) => toast({ tone: 'error', ...describeError(err, t) }),
   });
 
   const overlays = (
@@ -55,12 +57,12 @@ export function useInstagramActions(opts: { onDisconnected?: () => void } = {}) 
       onClose={() => setDisconnecting(null)}
       onConfirm={() => disconnecting && void disconnect.mutate(disconnecting.id)}
       loading={disconnect.isPending}
-      title={`Disconnect @${disconnecting?.username ?? ''}?`}
-      confirmLabel="Disconnect account"
+      title={t('Disconnect @{handle}?', { handle: disconnecting?.username ?? '' })}
+      confirmLabel={t('Disconnect account')}
       icon="link_off"
     >
-      <p>InstaBoard will delete the encrypted access token and every media item, insight and comment it fetched for this account, and will stop calling Instagram for it.</p>
-      <p>Campaigns, leads and other workspace data are not affected. To also remove Meta&apos;s grant, remove the app under Instagram → Settings → Apps and websites.</p>
+      <p>{t('SocialBoard will delete the encrypted access token and all posts, numbers and comments it fetched for this account.')}</p>
+      <p>{t('Campaigns and leads are not affected. To remove access on Instagram too, go to Settings → Apps and websites.')}</p>
     </ConfirmModal>
   );
 

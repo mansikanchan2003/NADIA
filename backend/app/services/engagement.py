@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
+from app.core.tenancy import WORKSPACE_KEY
 from app.models import (
     ActivityActor,
     ActivityEvent,
@@ -29,6 +30,7 @@ from app.models import (
     ReportCampaign,
     ReportContentItem,
     TeamMember,
+    User,
     WorkspaceSettings,
 )
 from app.models.enums import ActivityOutcome, CommentStatus, ReportStatus
@@ -148,7 +150,7 @@ def bulk_comment_status(db: Session, body: s.CommentBulkIn) -> s.UpdatedCountOut
             summary=f"Set {updated} comment{'' if updated == 1 else 's'} to {body.status.replace('_', ' ')}.",
             target_label=f"{updated} comments", target_to="/comments", module="Comments Intelligence",
             payload={"type": "COMMENTS_BULK_STATUS", "status": body.status, "comment_ids": ids[:50]},
-            narrative_suffix="Triage state is stored in InstaBoard only — nothing was posted to Instagram.",
+            narrative_suffix="Triage state is stored in SocialBoard only — nothing was posted to Instagram.",
         )
     return s.UpdatedCountOut(updated=updated)
 
@@ -290,7 +292,7 @@ def set_action_status(db: Session, action_id: str, body: s.ActionStatusIn) -> s.
             target_to=f"/ai-insights/{action.insight_id}", module="AI insight",
             diff=[{"field": "Status", "before": before, "after": body.status}],
             payload={"type": "ACTION_STATUS", "action_id": action.id, "status": body.status, "has_feedback": bool(body.feedback)},
-            narrative_suffix="Tracked in InstaBoard only — InstaBoard does not change Instagram campaigns automatically.",
+            narrative_suffix="Tracked in SocialBoard only — SocialBoard does not change Instagram campaigns automatically.",
         )
     return action_out(action)
 
@@ -526,7 +528,7 @@ def save_notification_preferences(db: Session, body: s.NotificationPreferencesIn
             db, category="settings", kind="Config Change", icon="notifications", title="Notification Preferences Updated",
             summary="Updated notification channels, thresholds or categories.", target_label="Notifications",
             target_to="/notifications", module="Notifications", payload={"type": "NOTIFICATION_PREFERENCES_UPDATED"},
-            narrative_suffix="Saved in InstaBoard only — no email, SMS or WhatsApp delivery exists in this phase.",
+            narrative_suffix="Saved in SocialBoard only — no email, SMS or WhatsApp delivery exists in this phase.",
         )
     return row.notification_preferences
 
@@ -661,7 +663,7 @@ def save_settings(db: Session, body: WorkspaceSettingsIn) -> dict[str, Any]:
         record_activity(
             db, category="settings", kind="Config Change", kind_icon="settings", kind_tone="neutral", kind_icon_class="text-text-secondary",
             title="Workspace Settings Updated", summary=f"Updated {len(diff)} setting{'' if len(diff) == 1 else 's'}: {fields}.",
-            narrative=f"{member.name} saved workspace configuration changes through the InstaBoard API. Stored in the InstaBoard database only — no scheduler, AI engine or notification provider is connected in this phase.",
+            narrative=f"{member.name} saved workspace configuration changes through the SocialBoard API. Stored in the SocialBoard database only — no scheduler, AI engine or notification provider is connected in this phase.",
             target={"label": "Sys/Settings", "to": f"/settings?tab={SECTION_TAB.get(diff[0]['key'].split('.')[0], 'general')}", "module": "Settings"},
             actor_id=member.id, payload={"type": "SETTINGS_UPDATED", "changed_fields": [d["key"] for d in diff]},
             diff=[{"field": d["field"], "before": d["before"], "after": d["after"]} for d in diff],
@@ -702,7 +704,7 @@ def _team_event(db: Session, title: str, summary: str, member: TeamMember, diff:
     actor = session_member(db)
     record_activity(
         db, category="security", kind="Team Change", kind_icon="group", kind_tone="neutral", kind_icon_class="text-tertiary", title=title,
-        summary=summary, narrative=f"{summary} Recorded by the InstaBoard API. No invitation email is sent and no identity provider is connected in this phase.",
+        summary=summary, narrative=f"{summary} Recorded by the SocialBoard API. No invitation email is sent and no identity provider is connected in this phase.",
         target={"label": member.name, "to": "/settings?tab=workspace", "module": "Workspace & Team"}, actor_id=actor.id,
         payload={"type": "TEAM_MEMBER_CHANGED", "member_id": member.id, "email": member.email, "access": ev(member.access)}, diff=diff,
     )
@@ -726,6 +728,10 @@ def invite_member(db: Session, body: TeamInviteIn, *, settings: Settings) -> s.T
     ctx = _actor_ctx(db)
     if not can_grant(ctx.role, body.access):
         raise ForbiddenError(f"Your role ({ctx.role}) cannot invite members as {body.access}.")
+    if not settings.email_domain_allowed(body.email):
+        from .auth import domain_message
+
+        raise UnprocessableError(domain_message(settings, "be invited"), details={"field": "email"})
     ws = current_workspace(db)
     if db.scalar(select(TeamMember).where(TeamMember.workspace_id == ws.id, TeamMember.email == body.email)):
         raise ConflictError(f"{body.email} is already a member of this workspace.")
@@ -768,6 +774,22 @@ def update_member_access(db: Session, member_id: str, body: TeamAccessIn) -> Tea
     return member_out(member)
 
 
+def approve_member(db: Session, member_id: str) -> TeamMemberOut:
+    ctx = _actor_ctx(db)
+    member = _get_member(db, member_id)
+    if ev(member.status) != "pending":
+        raise ConflictError("Only pending sign-up requests can be approved.")
+    if not can_grant(ctx.role, ev(member.access)):
+        raise ForbiddenError(f"Your role ({ctx.role}) cannot approve members as {ev(member.access)}.")
+    member.status = "active"
+    member.role = "Team member"
+    member.last_active_label = "Never signed in"
+    db.flush()
+    _team_event(db, "Sign-up Approved", f"Approved {member.name} ({member.email}) as {ev(member.access)}.", member,
+                diff=[{"field": "Membership", "before": "pending", "after": "active"}])
+    return member_out(member)
+
+
 def remove_member(db: Session, member_id: str) -> dict[str, str]:
     from .auth import revoke_sessions
 
@@ -779,11 +801,27 @@ def remove_member(db: Session, member_id: str) -> dict[str, str]:
         raise ForbiddenError("You cannot remove yourself.")
     if not can_manage_member(ctx.role, ev(member.access)):
         raise ForbiddenError(f"Your role ({ctx.role}) cannot remove a member with {ev(member.access)} access.")
-    invited = ev(member.status) == "invited"
-    _team_event(db, "Invitation Revoked" if invited else "Member Removed",
-                f"Revoked the pending invitation for {member.email}." if invited else f"Removed {member.name} from the workspace.", member)
+    invited, pending = ev(member.status) == "invited", ev(member.status) == "pending"
+    if pending:
+        _team_event(db, "Sign-up Declined", f"Declined the sign-up request from {member.email}.", member)
+    else:
+        _team_event(db, "Invitation Revoked" if invited else "Member Removed",
+                    f"Revoked the pending invitation for {member.email}." if invited else f"Removed {member.name} from the workspace.", member)
     if member.user_id:  # sign them out of this workspace immediately
         revoke_sessions(db, user_id=member.user_id, reason="membership_removed", workspace_id=member.workspace_id)
+    user_id = member.user_id
     db.delete(member)
     db.flush()
+    if pending and user_id:
+        # A declined self sign-up never had access anywhere: drop the account too (unless it belongs to another
+        # workspace), so the address can apply again. The membership count must see every workspace.
+        workspace_id = db.info.pop(WORKSPACE_KEY, None)
+        try:
+            other = db.scalar(select(func.count()).select_from(TeamMember).where(TeamMember.user_id == user_id))
+        finally:
+            db.info[WORKSPACE_KEY] = workspace_id
+        user = db.get(User, user_id) if not other else None
+        if user is not None:
+            db.delete(user)
+            db.flush()
     return {"id": member_id}

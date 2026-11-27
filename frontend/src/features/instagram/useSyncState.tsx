@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { invalidateQueries, useQuery } from '@/hooks/useQuery';
+import { interpolate, msg, useT, type Translate } from '@/i18n/I18nContext';
 import { ApiError } from '@/lib/api/client';
 import { instagramService } from '@/services/instagram';
 import type { SyncJob } from '@/types/instagram';
@@ -17,39 +18,50 @@ export function pollDelay(job: SyncJob, now = Date.now()): number {
   return POLL_ACTIVE_MS;
 }
 
+const english: Translate = (text, vars) => interpolate(text, vars);
+
 const STAGES: Record<string, string> = {
-  token: 'Checking access token',
-  media: 'Fetching media',
-  media_insights: 'Fetching media insights',
-  account_insights: 'Fetching account insights',
-  comments: 'Fetching comments',
-  finishing: 'Saving',
-  done: 'Done',
+  token: msg('Checking the login'),
+  media: msg('Getting posts'),
+  media_insights: msg('Getting post numbers'),
+  account_insights: msg('Getting account numbers'),
+  comments: msg('Getting comments'),
+  finishing: msg('Saving'),
+  done: msg('Done'),
 };
 
-export function stageLabel(job: SyncJob): string {
-  if (job.status === 'queued') return 'Queued — waiting for a worker';
-  if (job.status === 'retrying') return `Retrying (${job.retryCount}/${job.maxRetries})${job.nextRetryAt ? ` at ${new Date(job.nextRetryAt).toLocaleTimeString()}` : ''}`;
-  return STAGES[job.progressStage ?? ''] ?? 'Syncing';
+export function stageLabel(job: SyncJob, t: Translate = english): string {
+  if (job.status === 'queued') return t('Queued — waiting for a worker');
+  if (job.status === 'retrying')
+    return job.nextRetryAt
+      ? t('Trying again ({count}/{max}) at {time}', { count: job.retryCount, max: job.maxRetries, time: new Date(job.nextRetryAt).toLocaleTimeString() })
+      : t('Trying again ({count}/{max})', { count: job.retryCount, max: job.maxRetries });
+  const stage = STAGES[job.progressStage ?? ''];
+  return stage ? t(stage) : t('Syncing');
 }
 
-export function describeJob(job: SyncJob): { tone: 'success' | 'error' | 'warning' | 'info'; title: string; description: string } {
-  const counts = `${job.mediaFetched} media, ${job.mediaInsightsFetched} media metrics, ${job.accountInsightsFetched} account metrics, ${job.commentsFetched} comments`;
+export function describeJob(job: SyncJob, t: Translate = english): { tone: 'success' | 'error' | 'warning' | 'info'; title: string; description: string } {
+  const counts = t('Saved: {media} posts, {mediaMetrics} post numbers, {accountMetrics} account numbers, {comments} comments.', {
+    media: job.mediaFetched,
+    mediaMetrics: job.mediaInsightsFetched,
+    accountMetrics: job.accountInsightsFetched,
+    comments: job.commentsFetched,
+  });
   switch (job.status) {
     case 'succeeded':
-      return { tone: 'success', title: 'Sync complete', description: `${counts} stored.` };
+      return { tone: 'success', title: t('Sync complete'), description: counts };
     case 'partially_succeeded':
-      return { tone: 'warning', title: 'Sync finished with gaps', description: `${counts} stored. Some data was unavailable from Instagram.` };
+      return { tone: 'warning', title: t('Sync finished with gaps'), description: `${counts} ${t('Instagram did not return some data.')}` };
     case 'cancelled':
-      return { tone: 'info', title: 'Sync cancelled', description: job.errorMessage ?? 'The sync was cancelled.' };
+      return { tone: 'info', title: t('Sync cancelled'), description: job.errorMessage ?? t('The sync was cancelled.') };
     case 'retrying':
-      return { tone: 'warning', title: job.errorCategory === 'rate_limited' ? 'Instagram rate limit — retrying later' : 'Temporary problem — retrying', description: job.errorMessage ?? '' };
+      return { tone: 'warning', title: job.errorCategory === 'rate_limited' ? t('Instagram is busy, trying again later') : t('Small problem, trying again'), description: job.errorMessage ?? '' };
     default: {
       const auth = ['token_invalid', 'token_expired', 'token_missing', 'token_unreadable', 'permission_denied', 'reauth_required'].includes(job.errorCategory ?? '');
       return {
         tone: 'error',
-        title: auth ? 'Reauthorization needed' : job.errorCategory === 'rate_limited' ? 'Instagram rate limit reached' : 'Sync failed',
-        description: job.errorMessage ?? 'The sync did not complete.',
+        title: auth ? t('Reauthorization needed') : job.errorCategory === 'rate_limited' ? t('Instagram is busy') : t('Sync failed'),
+        description: job.errorMessage ?? t('The sync did not finish.'),
       };
     }
   }
@@ -60,6 +72,7 @@ export function describeJob(job: SyncJob): { tone: 'success' | 'error' | 'warnin
  * Polling stops when the component unmounts or the job finishes; affected queries are then refreshed.
  */
 export function useSyncState(accountId: string, opts: { notify?: boolean } = {}) {
+  const t = useT();
   const toast = useToast();
   const status = useQuery(`instagram:sync-status:${accountId}`, () => instagramService.syncStatus(accountId), { isEmpty: () => false });
   const [job, setJob] = useState<SyncJob | null>(null);
@@ -79,7 +92,7 @@ export function useSyncState(accountId: string, opts: { notify?: boolean } = {})
         if (cancelled) return;
         setJob(next);
         if (next.terminal) {
-          if (notify) toast(describeJob(next));
+          if (notify) toast(describeJob(next, t));
           invalidateQueries('instagram');
           invalidateQueries('dashboard');
         }
@@ -91,7 +104,7 @@ export function useSyncState(accountId: string, opts: { notify?: boolean } = {})
       cancelled = true;
       clearTimeout(timer.current);
     };
-  }, [active, notify, toast]);
+  }, [active, notify, toast, t]);
 
   const start = useCallback(async () => {
     if (starting) return;
@@ -99,25 +112,25 @@ export function useSyncState(accountId: string, opts: { notify?: boolean } = {})
     try {
       const { job: queued, deduplicated } = await instagramService.sync(accountId);
       setJob(queued);
-      if (notify) toast({ tone: 'info', title: deduplicated ? 'A sync is already in progress' : 'Sync queued', description: 'It runs in the background; this page updates when it finishes.' });
+      if (notify) toast({ tone: 'info', title: deduplicated ? t('A sync is already running') : t('Sync queued'), description: t('It runs in the background. This page updates when it is done.') });
     } catch (err) {
       const e = err instanceof Error ? err : new Error(String(err));
-      const title = e instanceof ApiError && e.status === 429 ? 'Please wait' : e instanceof ApiError && e.status === 503 ? 'Background sync unavailable'
-        : e instanceof ApiError && e.status === 409 ? 'Not possible right now' : e instanceof ApiError && e.status === 403 ? 'Permission denied' : 'Could not queue the sync';
+      const title = e instanceof ApiError && e.status === 429 ? t('Please wait') : e instanceof ApiError && e.status === 503 ? t('Background sync not available')
+        : e instanceof ApiError && e.status === 409 ? t('Not possible right now') : e instanceof ApiError && e.status === 403 ? t('Not allowed') : t('Could not start the sync');
       toast({ tone: 'error', title, description: e.message });
     } finally {
       setStarting(false);
     }
-  }, [accountId, notify, starting, toast]);
+  }, [accountId, notify, starting, toast, t]);
 
   const cancel = useCallback(async () => {
     if (!active) return;
     try {
       setJob(await instagramService.cancelJob(active.id));
     } catch (err) {
-      toast({ tone: 'error', title: 'Could not cancel', description: err instanceof Error ? err.message : String(err) });
+      toast({ tone: 'error', title: t('Could not cancel'), description: err instanceof Error ? err.message : String(err) });
     }
-  }, [active, toast]);
+  }, [active, toast, t]);
 
   return { status, active, lastJob: job?.terminal ? job : status.data?.lastJob ?? null, start, starting, cancel };
 }

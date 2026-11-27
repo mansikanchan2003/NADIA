@@ -7,6 +7,11 @@ export const config = {
   apiBaseUrl: (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:8100/api/v1',
   /** Simulated latency for demo responses so loading states are visible but brief. */
   demoLatencyMs: import.meta.env.MODE === 'test' ? 0 : 250,
+  /** Email domains that may sign in / sign up. Mirrors the backend's ALLOWED_EMAIL_DOMAINS, which is what enforces it. */
+  allowedEmailDomains: ((import.meta.env.VITE_ALLOWED_EMAIL_DOMAINS as string | undefined) ?? 'eko.co.in')
+    .split(',')
+    .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
+    .filter(Boolean),
 } as const;
 
 export const isDemoMode = config.dataSource === 'demo';

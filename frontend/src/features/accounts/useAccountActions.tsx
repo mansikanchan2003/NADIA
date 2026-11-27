@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAppUi } from '@/app/AppUiContext';
 import { useToast } from '@/components/ui/Toast';
 import { useMutation } from '@/hooks/useMutation';
+import { useT } from '@/i18n/I18nContext';
 import { accountService } from '@/services/accounts';
 import type { InstagramAccount } from '@/types/domain';
 import { canSync } from './accountMeta';
@@ -14,6 +15,7 @@ import { ReviewPermissionsModal } from './ReviewPermissionsModal';
  * Nothing here calls Instagram/Meta: sync refreshes the demo label, disconnect edits the local demo list.
  */
 export function useAccountActions(options: { onDisconnected?: (account: InstagramAccount) => void } = {}) {
+  const t = useT();
   const toast = useToast();
   const navigate = useNavigate();
   const { setLastSyncedLabel } = useAppUi();
@@ -27,7 +29,7 @@ export function useAccountActions(options: { onDisconnected?: (account: Instagra
 
   const sync = async (account: InstagramAccount) => {
     if (!canSync(account)) {
-      toast({ tone: 'warning', title: `@${account.handle} can't sync`, description: 'The sample token for this account has expired. Reconnect it to resume syncing.' });
+      toast({ tone: 'warning', title: t('@{handle} cannot sync', { handle: account.handle }), description: t('This account login has expired. Reconnect it to sync again.') });
       return;
     }
     setPendingSyncId(account.id);
@@ -37,18 +39,18 @@ export function useAccountActions(options: { onDisconnected?: (account: Instagra
     if (account.status === 'connected') setLastSyncedLabel('Synced just now');
     toast({
       tone: 'demo',
-      title: `Demo sync for @${account.handle}`,
+      title: t('Demo sync for @{handle}', { handle: account.handle }),
       description:
         account.status === 'connected'
-          ? 'No Instagram API call was made — only the “last synced” label of the sample account was refreshed.'
-          : 'No Instagram API call was made. This sample account needs token renewal, so its label was left unchanged.',
+          ? t('Sample account: only the "last sync" time was updated. Instagram was not called.')
+          : t('Sample account: it needs a new login, so nothing changed. Instagram was not called.'),
     });
   };
 
   const syncAll = async (accounts: InstagramAccount[]) => {
     const eligible = accounts.filter(canSync);
     if (eligible.length === 0) {
-      toast({ tone: 'warning', title: 'No accounts to sync', description: 'None of the sample accounts in this list have an active token.' });
+      toast({ tone: 'warning', title: t('No accounts to sync'), description: t('None of these accounts has a working login.') });
       return;
     }
     const result = await syncMany.mutate(eligible.map((a) => a.id));
@@ -56,8 +58,8 @@ export function useAccountActions(options: { onDisconnected?: (account: Instagra
     setLastSyncedLabel('Synced just now');
     toast({
       tone: 'demo',
-      title: `Demo sync for ${eligible.length} account${eligible.length === 1 ? '' : 's'}`,
-      description: 'Prototype only — no Instagram data was fetched. Sample “last synced” labels were refreshed.',
+      title: t('Demo sync: {count} accounts', { count: eligible.length }),
+      description: t('Sample accounts: only the "last sync" times were updated. Instagram was not called.'),
     });
   };
 
@@ -69,8 +71,8 @@ export function useAccountActions(options: { onDisconnected?: (account: Instagra
     setDisconnectTarget(null);
     toast({
       tone: 'demo',
-      title: `@${target.handle} removed from the demo list`,
-      description: 'Nothing was revoked on Meta (no connection exists). Reload the page to restore the sample accounts.',
+      title: t('@{handle} removed', { handle: target.handle }),
+      description: t('Demo only: reload the page to bring the sample accounts back.'),
     });
     options.onDisconnected?.(target);
   };

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import Field
 
@@ -202,3 +203,85 @@ class MediaHistoryOut(ApiModel):
 class DataDeletionOut(ApiModel):
     url: str
     confirmation_code: str
+
+
+# ------------------------------------------------------------------------------------------- publishing
+class PublicationItemIn(ApiModel):
+    type: Literal["image", "video"]
+    url: str | None = Field(default=None, max_length=2000)
+    asset_id: str | None = Field(default=None, max_length=64, pattern=r"^iga_[a-f0-9]+$")
+
+
+class PublicationCreateIn(ApiModel):
+    account_id: str = Field(min_length=4, max_length=64, pattern=r"^igc_[a-f0-9]+$")
+    kind: Literal["image", "carousel", "reel", "story"]
+    caption: str | None = Field(default=None, max_length=2500)
+    items: list[PublicationItemIn] = Field(min_length=1, max_length=10)
+    # Omitted or in the past = publish now.
+    scheduled_at: datetime | None = None
+    share_to_feed: bool = True
+    alt_text: str | None = Field(default=None, max_length=1100)
+    cover_url: str | None = Field(default=None, max_length=2000)
+
+
+class PublicationItemOut(ApiModel):
+    type: str
+    url: str | None
+    asset_id: str | None
+    # Authenticated preview for uploaded pictures (the browser shows it); links are shown as given.
+    preview_url: str | None
+
+
+class PublicationOut(ApiModel):
+    id: str
+    account_id: str
+    account_username: str | None
+    kind: str
+    caption: str | None
+    items: list[PublicationItemOut]
+    share_to_feed: bool | None
+    alt_text: str | None
+    cover_url: str | None
+    status: Literal["scheduled", "queued", "publishing", "published", "failed", "cancelled"]
+    scheduled_at: datetime | None
+    published_at: datetime | None
+    ig_media_id: str | None
+    permalink: str | None
+    error_code: str | None
+    error_message: str | None
+    created_at: datetime
+    created_by_name: str | None
+    can_cancel: bool
+
+
+class PublishAssetOut(ApiModel):
+    id: str
+    byte_size: int
+    width: int | None
+    height: int | None
+    preview_url: str
+
+
+class PublishingAccountOut(ApiModel):
+    id: str
+    username: str
+    profile_picture_url: str | None
+    can_publish: bool
+    # Why publishing is not possible for this account (None when it is).
+    reason: str | None
+
+
+class PublishingStatusOut(ApiModel):
+    enabled: bool
+    can_publish: bool
+    # Uploaded pictures need the API on a public https address (Instagram downloads them from there).
+    uploads_available: bool
+    accounts: list[PublishingAccountOut]
+    limits: dict[str, int]
+    notes: list[str]
+
+
+class PublishingLimitOut(ApiModel):
+    quota_usage: int | None
+    quota_total: int | None
+    quota_duration: int | None

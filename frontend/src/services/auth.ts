@@ -8,6 +8,8 @@ import type { AuthMe, AuthSessionInfo, InvitationPreview } from '@/types/auth';
 export const authService = {
   me: () => apiClient.get<AuthMe>('/auth/me'),
   login: (email: string, password: string) => apiClient.post<AuthMe>('/auth/login', { email, password }),
+  signup: (name: string, email: string, password: string) =>
+    apiClient.post<{ status: 'pending'; message: string }>('/auth/signup', { name, email, password }),
   logout: () => apiClient.post<void>('/auth/logout'),
   changePassword: (currentPassword: string, newPassword: string) =>
     apiClient.post<{ revokedSessions: number }>('/auth/password', { currentPassword, newPassword }),

@@ -28,7 +28,7 @@ class User(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(160))
     password_hash: Mapped[str] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
-    # Platform operators (InstaBoard staff). Grants NO access to workspace data by itself.
+    # Platform operators (SocialBoard staff). Grants NO access to workspace data by itself.
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, server_default="false")
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

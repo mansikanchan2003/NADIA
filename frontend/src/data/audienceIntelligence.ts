@@ -4,7 +4,7 @@ import { audienceSummary } from './audience';
 /**
  * DEMO DATA — Audience Intelligence breakdowns for @ekoindia, Oct 2024 (vs Sep baseline).
  * Headline figures (followers, gender, age, states) come from `audienceSummary`; account totals
- * (views 2.84M, reach 1.42M, engagement 4.82%) from src/data/overview.ts. This file only holds the
+ * (views 284K, reach 142K, engagement 4.82%) from src/data/overview.ts. This file only holds the
  * extra breakdowns shown on the Audience screen.
  *
  * Lead attribution: 186 of the period's 482 leads carry audience attributes (follower status,
@@ -44,7 +44,7 @@ function buildFollowerGrowth(): FollowerGrowthPoint[] {
 
 export const audienceIntelligence: AudienceIntelligence = {
   kpis: {
-    engagedAudienceBaseline: 164_000,
+    engagedAudienceBaseline: 16_400,
     engagedAudienceDeltaPct: 11.8,
     nonFollowerDeltaPct: 8.4,
     newFollowersGross: 8_412,
@@ -56,18 +56,18 @@ export const audienceIntelligence: AudienceIntelligence = {
       metric: 'views',
       label: 'Video Views',
       icon: 'play_circle',
-      followers: 1_080_000,
-      nonFollowers: 1_760_000,
-      total: 2_840_000,
+      followers: 108_000,
+      nonFollowers: 176_000,
+      total: 284_000,
       context: '62% non-follower view proportion fueled by short-form recruitment tutorials',
     },
     {
       metric: 'reach',
       label: 'Unique Reach',
       icon: 'person_search',
-      followers: 540_000,
-      nonFollowers: 880_000,
-      total: 1_420_000,
+      followers: 54_000,
+      nonFollowers: 88_000,
+      total: 142_000,
       context: 'Non-follower reach expanded +8.4% month-over-month',
     },
     {
@@ -91,22 +91,22 @@ export const audienceIntelligence: AudienceIntelligence = {
   ],
   discoveryNote: { nonFollowerInquiryPct: 58 },
   cities: [
-    { city: 'Lucknow (UP)', reach: 142_000, leads: 28, conversionPct: 10.4 },
-    { city: 'Delhi Central', reach: 128_000, leads: 19, conversionPct: 8.1 },
-    { city: 'Kanpur (UP)', reach: 88_000, leads: 16, conversionPct: 9.8 },
-    { city: 'Bareilly (UP)', reach: 84_000, leads: 18, conversionPct: 11.2 },
-    { city: 'Noida (UP)', reach: 76_000, leads: 12, conversionPct: 7.9 },
-    { city: 'Gurugram (HR)', reach: 64_000, leads: 9, conversionPct: 6.5 },
-    { city: 'Jaipur (RJ)', reach: 62_000, leads: 8, conversionPct: 5.8 },
+    { city: 'Lucknow (UP)', reach: 14_200, leads: 28, conversionPct: 10.4 },
+    { city: 'Delhi Central', reach: 12_800, leads: 19, conversionPct: 8.1 },
+    { city: 'Kanpur (UP)', reach: 8800, leads: 16, conversionPct: 9.8 },
+    { city: 'Bareilly (UP)', reach: 8400, leads: 18, conversionPct: 11.2 },
+    { city: 'Noida (UP)', reach: 7600, leads: 12, conversionPct: 7.9 },
+    { city: 'Gurugram (HR)', reach: 6400, leads: 9, conversionPct: 6.5 },
+    { city: 'Jaipur (RJ)', reach: 6200, leads: 8, conversionPct: 5.8 },
   ],
   primaryMarket: 'North & Central India',
   segments: [
-    { id: 'age-25-34', label: '25–34 Years Old', reach: 541_000, engagedUsers: 31_800, engagementRate: 5.88, leads: 94, conversionRate: 9.4, impact: 'top' },
-    { id: 'age-18-24', label: '18–24 Years Old', reach: 312_000, engagedUsers: 14_200, engagementRate: 4.55, leads: 42, conversionRate: 8.2, impact: 'high' },
-    { id: 'age-35-44', label: '35–44 Years Old', reach: 341_000, engagedUsers: 18_100, engagementRate: 5.31, leads: 37, conversionRate: 7.8, impact: 'stable' },
-    { id: 'age-45-54', label: '45–54 Years Old', reach: 126_000, engagedUsers: 5_400, engagementRate: 4.29, leads: 9, conversionRate: 5.1, impact: 'moderate' },
-    { id: 'age-55-plus', label: '55+ Years Old', reach: 57_000, engagedUsers: 2_300, engagementRate: 4.04, leads: 4, conversionRate: 4.3, impact: 'low' },
-    { id: 'age-13-17', label: '13–17 Years Old', reach: 43_000, engagedUsers: 1_900, engagementRate: 4.42, leads: 0, conversionRate: 0, impact: 'not_targeted' },
+    { id: 'age-25-34', label: '25–34 Years Old', reach: 54_100, engagedUsers: 3180, engagementRate: 5.88, leads: 94, conversionRate: 9.4, impact: 'top' },
+    { id: 'age-18-24', label: '18–24 Years Old', reach: 31_200, engagedUsers: 1420, engagementRate: 4.55, leads: 42, conversionRate: 8.2, impact: 'high' },
+    { id: 'age-35-44', label: '35–44 Years Old', reach: 34_100, engagedUsers: 1810, engagementRate: 5.31, leads: 37, conversionRate: 7.8, impact: 'stable' },
+    { id: 'age-45-54', label: '45–54 Years Old', reach: 12_600, engagedUsers: 540, engagementRate: 4.29, leads: 9, conversionRate: 5.1, impact: 'moderate' },
+    { id: 'age-55-plus', label: '55+ Years Old', reach: 5700, engagedUsers: 230, engagementRate: 4.04, leads: 4, conversionRate: 4.3, impact: 'low' },
+    { id: 'age-13-17', label: '13–17 Years Old', reach: 4300, engagedUsers: 190, engagementRate: 4.42, leads: 0, conversionRate: 0, impact: 'not_targeted' },
   ],
   followerGrowth: buildFollowerGrowth(),
   growthPeak: { date: 'Oct 24', label: 'Oct 24 (CSP Reel Surge)' },

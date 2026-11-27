@@ -9,6 +9,7 @@ vi.mock('@/lib/config', () => ({
   modeText: (_demo: string, api: string) => api,
 }));
 
+import { beforeAll } from 'vitest';
 import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { withProviders } from '@/App';
@@ -20,9 +21,15 @@ import type { AccountHistory, IntegrationStatus, SyncJob, SyncStatus } from '@/t
 
 configure({ asyncUtilTimeout: 12000 }); // lazy route chunks load on first render
 
+// Transform the lazily-loaded Accounts page once before the first test: its cold first load (now larger, with the Ads
+// module in the app) could outlast the find timeout on a slow machine.
+beforeAll(async () => {
+  await import('@/pages/accounts/AccountsPage');
+}, 60000);
+
 const ME = {
   user: { id: 'usr_1', name: 'Test Owner', email: 'owner@example.test', isPlatformAdmin: false },
-  member: { id: 'usr-priya', name: 'Test Owner', email: 'owner@example.test', role: 'Head of Growth', access: 'Owner', status: 'active', lastActive: 'now' },
+  member: { id: 'usr-mansi', name: 'Test Owner', email: 'owner@example.test', role: 'Head of Growth', access: 'Owner', status: 'active', lastActive: 'now' },
   workspace: { id: 'ws-1', name: 'Test Workspace' },
   role: 'Owner',
   permissions: ['read', 'notifications:read_state', 'write', 'settings:manage', 'team:manage', 'accounts:manage', 'admins:manage'],

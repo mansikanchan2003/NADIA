@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useMutation } from '@/hooks/useMutation';
 import { useQuery } from '@/hooks/useQuery';
+import { msg, useT } from '@/i18n/I18nContext';
 import { NotFoundError } from '@/lib/api/source';
 import { reportService } from '@/services/reports';
 import { ReportDetailHeader } from '@/features/reports/detail/ReportDetailHeader';
@@ -24,29 +25,40 @@ import { pickConfig } from '@/features/reports/reportOptions';
 import type { ReportConfig, ReportDetail, ReportSectionKey } from '@/types/reports';
 
 function StatusNotice({ detail, onRegenerate }: { detail: ReportDetail; onRegenerate: () => void }) {
+  const t = useT();
   const { report } = detail;
   if (report.status === 'generating')
-    return <Notice tone="warning" icon="progress_activity" title="This report is still generating (sample state)">The figures below are a live preview computed from current demo data.</Notice>;
+    return (
+      <Notice tone="warning" icon="progress_activity" title={t('This report is still being created')}>
+        {t('The numbers below are a preview.')}
+      </Notice>
+    );
   if (report.status === 'scheduled')
     return (
-      <Notice tone="info" icon="schedule" title={`Scheduled — next run ${report.nextRunLabel ?? 'not set'}`}>
-        Preview computed from current demo data. Scheduled delivery to {report.recipients.join(', ') || 'recipients'} requires the backend — saved as a configuration only.
+      <Notice tone="info" icon="schedule" title={t('Scheduled · next run {when}', { when: report.nextRunLabel ?? t('not set') })}>
+        {t(modeText(msg('This is a preview. In sample mode the schedule is saved but no email is sent.'), msg('This is a preview. The schedule is saved; email sending is not set up yet.')))}
       </Notice>
     );
   if (report.status === 'failed')
     return (
-      <Notice tone="warning" icon="error" title="Last generation failed">
+      <Notice tone="warning" icon="error" title={t('The last update failed')}>
         {report.failureReason}{' '}
         <button type="button" onClick={onRegenerate} className="underline font-semibold text-text-primary">
-          Regenerate now
+          {t('Try again')}
         </button>
       </Notice>
     );
-  if (report.status === 'archived') return <Notice tone="demo" icon="archive" title="Archived report">Kept for reference; figures are recomputed from current demo data.</Notice>;
+  if (report.status === 'archived')
+    return (
+      <Notice tone="demo" icon="archive" title={t('Archived report')}>
+        {t('Kept for reference. Numbers are worked out again from current data.')}
+      </Notice>
+    );
   return null;
 }
 
 function ReportBody({ detail }: { detail: ReportDetail }) {
+  const t = useT();
   const toast = useToast();
   const { openCreateCampaign } = useAppUi();
   const { report } = detail;
@@ -60,7 +72,8 @@ function ReportBody({ detail }: { detail: ReportDetail }) {
 
   const regenerate = useMutation(reportService.regenerate, {
     invalidate: ['reports'],
-    onSuccess: () => toast({ tone: 'demo', title: 'Report regenerated (demo)', description: 'Recomputed from canonical demo data — no Instagram data was fetched.' }),
+    onSuccess: () =>
+      toast({ tone: 'demo', title: t('Report updated'), description: t(modeText(msg('Worked out again from sample data, not from Instagram.'), msg('Worked out again from your saved data.'))) }),
   });
 
   const startRegenerate = () => {
@@ -79,13 +92,13 @@ function ReportBody({ detail }: { detail: ReportDetail }) {
 
   const csv = () => {
     downloadReportCsv(detail);
-    toast({ tone: 'demo', title: `Downloaded ${report.id}-demo.csv`, description: 'Built in your browser from demo data.' });
+    toast({ tone: 'demo', title: t('Downloaded {file}', { file: `${report.id}-demo.csv` }), description: t(modeText(msg('CSV made in your browser from sample data.'), msg('CSV made in your browser.'))) });
   };
   const print = (excluded: ReportSectionKey[] = []) => {
     setPrintExcluded(excluded);
     window.setTimeout(() => window.print(), 50);
   };
-  const xlsx = () => toast({ tone: 'demo', title: 'XLSX export needs the backend', description: 'Formatted workbooks are generated server-side. Use CSV or Print → Save as PDF in this prototype.' });
+  const xlsx = () => toast({ tone: 'demo', title: t('Excel files are not available yet'), description: t('Use CSV, or print and save as PDF.') });
 
   const onExport = (format: ExportFormat, excluded: ReportSectionKey[]) => {
     setExportOpen(false);
@@ -131,7 +144,7 @@ function ReportBody({ detail }: { detail: ReportDetail }) {
           detail={detail}
           onApply={() => {
             openCreateCampaign();
-            toast({ tone: 'demo', title: 'Opened the New Campaign wizard', description: 'Auto-applying AI recommendations is not wired up in the prototype — use them as a brief.' });
+            toast({ tone: 'demo', title: t('New campaign opened'), description: t('AI tips are not filled in for you yet. Use them as a guide.') });
           }}
         />
       )}
@@ -141,9 +154,9 @@ function ReportBody({ detail }: { detail: ReportDetail }) {
         onClose={() => setEditing(null)}
         initial={editing ?? pickConfig(report)}
         reportId={report.id}
-        onSaved={(r) => {
+        onSaved={() => {
           setEditing(null);
-          toast({ tone: 'demo', title: `${r.code} configuration saved`, description: modeText('Report recomputed from demo data (in-memory only).', 'Configuration saved; figures are recomputed from campaign data.') });
+          toast({ tone: 'demo', title: t('Report settings saved'), description: t(modeText(msg('Numbers worked out again from sample data (this session only).'), msg('Numbers worked out again from campaign data.'))) });
         }}
       />
     </div>
@@ -151,21 +164,37 @@ function ReportBody({ detail }: { detail: ReportDetail }) {
 }
 
 export default function ReportDetailPage() {
+  const t = useT();
   const { reportId = '' } = useParams();
   const query = useQuery(`reports:detail:${reportId}`, () => reportService.get(reportId));
-  useDocumentTitle(query.data ? query.data.report.title : 'Report');
+  useDocumentTitle(query.data ? query.data.report.title : t('Report'));
   return (
     <QueryState
       query={query}
       loading={<PageSkeleton kpis={8} />}
-      empty={<EmptyState icon="description" title="No report data" description="This report has nothing to show in the current preview state." action={<LinkButton to="/reports" icon="arrow_back">Back to Reports</LinkButton>} />}
+      empty={
+        <EmptyState
+          icon="description"
+          title={t('Nothing to show yet')}
+          description={t('This report has no data right now.')}
+          action={
+            <LinkButton to="/reports" icon="arrow_back">
+              {t('Back to reports')}
+            </LinkButton>
+          }
+        />
+      }
       error={(err, retry) =>
         err instanceof NotFoundError ? (
           <EmptyState
             icon="search_off"
-            title="Report not found"
-            description={`There is no report with the id "${reportId}". It may have been removed from this demo session.`}
-            action={<LinkButton to="/reports" icon="arrow_back">Back to Reports</LinkButton>}
+            title={t('Report not found')}
+            description={t('This report may have been removed.')}
+            action={
+              <LinkButton to="/reports" icon="arrow_back">
+                {t('Back to reports')}
+              </LinkButton>
+            }
           />
         ) : (
           <ErrorState error={err} onRetry={retry} />

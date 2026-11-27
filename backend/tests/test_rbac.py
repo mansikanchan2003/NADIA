@@ -12,7 +12,7 @@ from app.main import create_app
 from .conftest import UNREACHABLE_DB, api, make_settings
 
 PUBLIC_ROUTES = {
-    ("POST", "/api/v1/auth/login"), ("POST", "/api/v1/auth/invitations/preview"), ("POST", "/api/v1/auth/invitations/accept"),
+    ("POST", "/api/v1/auth/login"), ("POST", "/api/v1/auth/signup"), ("POST", "/api/v1/auth/invitations/preview"), ("POST", "/api/v1/auth/invitations/accept"),
     # Called by Instagram/Meta, not the web app. The callback requires the initiating session + single-use state and the
     # Meta callbacks require a valid signed_request — both covered in tests/test_instagram.py.
     ("GET", "/api/v1/integrations/instagram/callback"), ("POST", "/api/v1/integrations/instagram/deauthorize"),
@@ -36,7 +36,7 @@ def test_every_api_route_requires_authentication(anon_client):
             response = anon_client.request(method, path, json={})
             assert response.status_code == 401, (method, route_path, response.status_code)
             checked += 1
-    assert checked >= 105  # 115 operations minus 7 public ones are checked today; a drop means routes went missing from the check
+    assert checked >= 105  # 118 operations minus 8 public ones are checked today; a drop means routes went missing from the check
 
 
 # ---------------------------------------------------------------------------------------- viewer
@@ -78,8 +78,8 @@ def test_admin_manages_settings_and_lower_roles_only(client_as, client):
     assert admin.post(api("/workspace/members"), json={"email": "own@eko.example", "access": "Owner"}).status_code == 422
     assert admin.patch(api("/workspace/members/usr-ananya"), json={"access": "Admin"}).status_code == 403
     assert admin.patch(api("/workspace/members/usr-rahul"), json={"access": "Viewer"}).status_code == 403  # own role
-    assert admin.patch(api("/workspace/members/usr-priya"), json={"access": "Viewer"}).status_code == 409  # the Owner
-    assert admin.delete(api("/workspace/members/usr-priya")).status_code == 409
+    assert admin.patch(api("/workspace/members/usr-mansi"), json={"access": "Viewer"}).status_code == 409  # the Owner
+    assert admin.delete(api("/workspace/members/usr-mansi")).status_code == 409
     assert admin.patch(api("/workspace/members/usr-ananya"), json={"access": "Viewer"}).status_code == 200
     # Admins cannot touch other Admins — only the Owner can.
     invited = client.post(api("/workspace/members"), json={"email": "second.admin@eko.example", "access": "Admin"})
@@ -100,7 +100,7 @@ def test_platform_admin_is_separate_from_workspace_roles(client, db_session):
     assert client.get(api("/platform/workspaces")).status_code == 403  # an Owner is not a platform admin
     from app.models import User
 
-    user = db_session.get(User, "usr_test_usr-priya")
+    user = db_session.get(User, "usr_test_usr-mansi")
     user.is_platform_admin = True
     db_session.commit()
     listing = client.get(api("/platform/workspaces")).json()

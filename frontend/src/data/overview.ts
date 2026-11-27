@@ -8,13 +8,13 @@ export const accountOverview: AccountOverview = {
   accountId: 'acc-ekoindia',
   followers: 86_400,
   totalContent: 10,
-  views: { value: 2_840_000, delta: 18.4, baseline: 2_400_000 },
-  reach: { value: 1_420_000, delta: 14.2, baseline: 1_240_000 },
+  views: { value: 284_000, delta: 18.4, baseline: 240_000 },
+  reach: { value: 142_000, delta: 14.2, baseline: 124_000 },
   engagementRate: { value: 4.82, delta: 0.6, baseline: 4.2 },
-  likes: { value: 94_200, delta: 9.8 },
+  likes: { value: 9420, delta: 9.8 },
   comments: { value: 6_410, delta: 22.1 },
-  shares: { value: 18_900, delta: 12.4 },
-  saves: { value: 12_400, delta: 16.0 },
+  shares: { value: 1890, delta: 12.4 },
+  saves: { value: 1240, delta: 16.0 },
   leads: { value: 482, delta: 31.2, target: 400 },
   watchTimeHours: { value: 18_420, delta: 22.1 },
   aiHealthScore: 92,
@@ -23,7 +23,7 @@ export const accountOverview: AccountOverview = {
 /* ------------------------------------------------------------------------------------------
  * Daily trend series. Generated once at module load from a fixed seed, so values are
  * deterministic and never change between renders. Each current-period series sums to the
- * KPI total above (e.g. daily views sum to 2.84M ≈ 91,612/day, peaking on Oct 18).
+ * KPI total above (e.g. daily views sum to 284K ≈ 9,161/day, peaking on Oct 18).
  * ---------------------------------------------------------------------------------------- */
 
 function seeded(seed: number) {
@@ -60,11 +60,11 @@ function buildRateSeries(mean: number, baselineMean: number, seed: number): Tren
 }
 
 export const dailyTrends: Record<TrendMetric, TrendPoint[]> = {
-  views: buildSeries({ total: 2_840_000, baselineTotal: 2_400_000, growth: 0.9, seed: 11, peakDay: 18 }),
-  reach: buildSeries({ total: 1_420_000, baselineTotal: 1_240_000, growth: 0.8, seed: 23, peakDay: 18 }),
+  views: buildSeries({ total: 284_000, baselineTotal: 240_000, growth: 0.9, seed: 11, peakDay: 18 }),
+  reach: buildSeries({ total: 142_000, baselineTotal: 124_000, growth: 0.8, seed: 23, peakDay: 18 }),
   engagement: buildRateSeries(4.82, 4.2, 37),
   leads: buildSeries({ total: 482, baselineTotal: 367, growth: 1.2, seed: 41, peakDay: 21 }),
-  shares: buildSeries({ total: 18_900, baselineTotal: 16_800, growth: 0.7, seed: 53, peakDay: 18 }),
+  shares: buildSeries({ total: 1890, baselineTotal: 1680, growth: 0.7, seed: 53, peakDay: 18 }),
   watchTime: buildSeries({ total: 18_420, baselineTotal: 15_090, growth: 0.8, seed: 67, peakDay: 18 }),
 };
 

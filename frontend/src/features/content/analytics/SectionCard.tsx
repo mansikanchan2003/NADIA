@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Notice } from '@/components/ui/Misc';
+import { Icon } from '@/components/ui/Icon';
+import { useT } from '@/i18n/I18nContext';
 import { cn } from '@/lib/format';
 
-/** Card shell used by the analytics sections (export: rounded-lg, p-5, header with bottom border). */
+/** Card shell for the analytics sections: short title, optional one-line subtitle, optional right-side content. */
 export function SectionCard({
   title,
   subtitle,
@@ -21,14 +22,14 @@ export function SectionCard({
   as?: 'div' | 'section';
 }) {
   return (
-    <Tag className={cn('bg-surface-card rounded-lg border border-border-strong p-5 shadow-sm min-w-0', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-border-strong">
+    <Tag className={cn('bg-surface-card rounded-xl border border-border-strong p-5 shadow-card min-w-0', className)}>
+      <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-headline-sm font-headline-sm text-text-primary">{title}</h3>
+            <h2 className="font-heading text-[1.0625rem] font-semibold text-text-primary">{title}</h2>
             {addon}
           </div>
-          {subtitle && <div className="text-body-sm font-body-sm text-text-secondary">{subtitle}</div>}
+          {subtitle && <div className="text-body-sm text-text-secondary">{subtitle}</div>}
         </div>
         {right}
       </div>
@@ -37,13 +38,15 @@ export function SectionCard({
   );
 }
 
-/** Placeholder for sections without detailed analytics in the demo dataset. */
+/** Placeholder for sections that only a few sample posts have. `title` and `reason` must already be translated. */
 export function UnavailableSection({ title, className, reason }: { title: string; className?: string; reason?: ReactNode }) {
+  const t = useT();
   return (
     <SectionCard title={title} className={className}>
-      <Notice tone="demo" title="Detailed analytics not available in the demo dataset">
-        {reason ?? 'This breakdown exists only for a few showcase creatives. Canonical totals for this item are shown in the KPI cards above.'}
-      </Notice>
+      <div className="flex items-start gap-2.5 text-body-sm text-text-secondary">
+        <Icon name="science" className="text-[1.125rem] text-text-tertiary mt-px" />
+        <p>{reason ?? t('Only a few sample posts have this detail. The totals for this post are in the numbers above.')}</p>
+      </div>
     </SectionCard>
   );
 }

@@ -1,3 +1,4 @@
+import { interpolate, msg, type Translate } from '@/i18n/I18nContext';
 import { sessionWorkspace } from '@/services/workspace';
 import type { Campaign, ContentItem, ContentType } from '@/types/domain';
 
@@ -30,7 +31,8 @@ export function topContentByViews(items: ContentItem[], count = 3): ContentItem[
   return [...items].sort((a, b) => b.metrics.views - a.metrics.views).slice(0, count);
 }
 
-const typeLabels: Record<ContentType, string> = { reel: 'Reel', post: 'Post', carousel: 'Carousel', story: 'Story' };
+/** English keys: render with t(). */
+const typeLabels: Record<ContentType, string> = { reel: msg('Reel'), post: msg('Post'), carousel: msg('Carousel'), story: msg('Story') };
 const typeIcons: Record<ContentType, string> = { reel: 'movie', post: 'image', carousel: 'view_carousel', story: 'history_toggle_off' };
 
 export const contentTypeLabel = (t: ContentType) => typeLabels[t];
@@ -41,9 +43,9 @@ export function formatDuration(sec: number): string {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 }
 
-/** Badge text on a content thumbnail: duration for video, slide count for carousels, else the type. */
-export function contentMediaLabel(item: ContentItem): string {
+/** Badge text on a content thumbnail: duration for video, slide count for carousels, else the type. Pass `t` to translate. */
+export function contentMediaLabel(item: ContentItem, t: Translate = interpolate): string {
   if (item.durationSec) return formatDuration(item.durationSec);
-  if (item.slides) return `${item.slides} slides`;
-  return contentTypeLabel(item.type);
+  if (item.slides) return t('{count} slides', { count: item.slides });
+  return t(contentTypeLabel(item.type));
 }

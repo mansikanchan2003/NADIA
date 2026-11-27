@@ -1,4 +1,5 @@
-"""Server-managed OAuth (Business Login for Instagram), connection lifecycle and Meta callbacks.
+"""Server-managed OAuth (Meta Unified login, or the legacy Business Login for Instagram), connection lifecycle
+and Meta callbacks.
 
 Flow:
 
@@ -6,9 +7,12 @@ Flow:
    ``state`` — only its SHA-256 digest is stored, bound to the user, session and workspace, valid for
    ``INSTAGRAM_OAUTH_STATE_TTL_SECONDS`` — and returns the official authorization URL.
 2. ``complete_callback`` (GET from Instagram's redirect) atomically consumes the state, requires the *same*
-   signed-in session that started the flow, handles cancellation/errors, exchanges the code server-side,
-   upgrades to a long-lived token, reads ``/me`` to identify the professional account and stores the
-   connection in the state's workspace (never a workspace taken from the callback URL).
+   signed-in session that started the flow, handles cancellation/errors, exchanges the code server-side and
+   stores the connection(s) in the state's workspace (never a workspace taken from the callback URL).
+
+   * Unified login: code -> system-user token; ``debug_token`` gives scopes/expiry; ``/me/assigned_instagram_accounts``
+     lists the accounts the client selected (one connection each, sharing the token).
+   * Instagram login: code -> short-lived -> long-lived token; ``/me`` identifies the professional account.
 
 Meta's documentation for this flow defines ``state`` but no PKCE parameters, so PKCE is not used.
 """
@@ -21,7 +25,7 @@ import hmac
 import json
 import secrets
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -40,9 +44,9 @@ from app.services.common import utcnow
 from app.services.permissions import has_permission
 
 from .crypto import TokenCipher
-from .provider import InstagramClient, ProviderError
+from .provider import INSTAGRAM_LOGIN_PROFILE_FIELDS, InstagramClient, ProviderError
 
-PROFILE_FIELDS = ["id", "user_id", "username", "name", "account_type", "profile_picture_url", "followers_count", "follows_count", "media_count"]
+PROFILE_FIELDS = INSTAGRAM_LOGIN_PROFILE_FIELDS
 PROFESSIONAL_TYPES = {"BUSINESS", "MEDIA_CREATOR", "CREATOR"}
 
 
@@ -89,7 +93,7 @@ class CallbackResult:
 CALLBACK_REASONS = {
     "connected", "access_denied", "authorization_failed", "invalid_state", "state_expired", "state_used",
     "session_mismatch", "forbidden", "invalid_callback", "exchange_failed", "permission_missing",
-    "not_professional", "account_mismatch", "rate_limited", "provider_unavailable", "integration_disabled",
+    "not_professional", "account_mismatch", "rate_limited", "provider_unavailable", "integration_disabled", "no_instagram_account",
 }
 
 
@@ -136,16 +140,18 @@ def complete_callback(db: Session, settings: Settings, client_factory, cipher_fa
     if not code or len(code) > 2048:
         return CallbackResult("invalid_callback")
 
-    # 4. Server-side exchange: code → short-lived → long-lived; identify the professional account.
+    # 4. Server-side exchange and account identification.
     client: InstagramClient = client_factory()
     try:
+        if client.unified:
+            return _complete_unified(db, client, cipher_factory, workspace_id=workspace_id, member_id=member_id, now=now, code=code)
         short = client.exchange_code(code)
         if "instagram_business_basic" not in short.permissions:
             return CallbackResult("permission_missing")
         long = client.exchange_long_lived(short.access_token)
         profile = client.me(long.access_token, PROFILE_FIELDS)
     except ProviderError as exc:
-        return CallbackResult({"rate_limited": "rate_limited", "unavailable": "provider_unavailable"}.get(exc.kind, "exchange_failed"))
+        return _provider_failure(exc)
     finally:
         client.close()
 
@@ -161,6 +167,60 @@ def complete_callback(db: Session, settings: Settings, client_factory, cipher_fa
 
     # 5. Store in the state's workspace.
     bind_workspace(db, workspace_id)
+    expires = now + timedelta(seconds=long.expires_in) if long.expires_in else None
+    connection = _save_connection(db, cipher_factory(), workspace_id=workspace_id, member_id=member_id, now=now, ig_user_id=ig_user_id,
+                                  profile=profile, scoped_id=scoped_id or None, scopes=short.permissions, token=long.access_token,
+                                  expires=expires, via="Instagram Login")
+    db.commit()
+    return CallbackResult("connected", connection.id)
+
+
+def _provider_failure(exc: ProviderError) -> CallbackResult:
+    return CallbackResult({"rate_limited": "rate_limited", "unavailable": "provider_unavailable"}.get(exc.kind, "exchange_failed"))
+
+
+def _complete_unified(db: Session, client: InstagramClient, cipher_factory, *, workspace_id: str, member_id: str, now: datetime,
+                      code: str) -> CallbackResult:
+    """Unified login: one Business Integration System User token covers every Instagram account the client picked;
+    each becomes (or updates) its own connection holding an encrypted copy of that token."""
+    try:
+        token = client.exchange_code_unified(code)
+        info = client.inspect_token(token)
+        if not info.is_valid:
+            return CallbackResult("exchange_failed")
+        if "instagram_basic" not in info.scopes:
+            return CallbackResult("permission_missing")
+        accounts = client.assigned_instagram_accounts(token)
+        if not accounts:
+            return CallbackResult("no_instagram_account")
+        profiles = [client.profile(token, str(account["id"])) for account in accounts]
+    except ProviderError as exc:
+        return _provider_failure(exc)
+
+    expires = datetime.fromtimestamp(info.expires_at, tz=timezone.utc) if info.expires_at else None
+    bind_workspace(db, workspace_id)
+    cipher = cipher_factory()
+    first: InstagramConnection | None = None
+    for account, profile in zip(accounts, profiles, strict=True):
+        ig_user_id = str(account["id"])
+        if str(profile.get("id") or ig_user_id) != ig_user_id:
+            return CallbackResult("account_mismatch")
+        if not profile.get("username"):
+            profile = {**profile, "username": account.get("username")}
+        if not profile.get("username"):
+            return CallbackResult("exchange_failed")
+        connection = _save_connection(db, cipher, workspace_id=workspace_id, member_id=member_id, now=now, ig_user_id=ig_user_id,
+                                      profile=profile, scoped_id=None, scopes=info.scopes, token=token, expires=expires,
+                                      via="Meta Unified login")
+        first = first or connection
+    db.commit()
+    assert first is not None
+    return CallbackResult("connected", first.id)
+
+
+def _save_connection(db: Session, cipher: TokenCipher, *, workspace_id: str, member_id: str, now: datetime, ig_user_id: str,
+                     profile: dict, scoped_id: str | None, scopes: list[str], token: str, expires: datetime | None,
+                     via: str) -> InstagramConnection:
     connection = db.scalar(select(InstagramConnection).where(InstagramConnection.ig_user_id == ig_user_id))
     reconnect = connection is not None
     if connection is None:
@@ -168,27 +228,25 @@ def complete_callback(db: Session, settings: Settings, client_factory, cipher_fa
                                          connected_at=now, granted_scopes=[], status=IgConnectionStatus.connected, username="")
         db.add(connection)
     apply_profile(connection, profile, now)
-    connection.app_scoped_user_id = scoped_id or None
-    connection.granted_scopes = sorted(set(short.permissions))
+    connection.app_scoped_user_id = scoped_id
+    connection.granted_scopes = sorted(set(scopes))
     connection.status = IgConnectionStatus.connected
     connection.connected_by_member_id = member_id
     connection.connected_at = now
     connection.disconnected_at = None
     connection.last_error_code = connection.last_error_message = None
-    expires = now + timedelta(seconds=long.expires_in) if long.expires_in else None
     connection.token_expires_at = expires
-    store_token(db, cipher_factory(), connection, long.access_token, issued_at=now, expires_at=expires)
+    store_token(db, cipher, connection, token, issued_at=now, expires_at=expires)
     db.flush()
     record_activity(
         db, workspace_id=workspace_id, category="data_sync", kind="Integration", kind_icon="link", kind_tone="neutral",
         kind_icon_class="text-text-secondary", title="Instagram Account Reconnected" if reconnect else "Instagram Account Connected",
-        summary=f"@{connection.username} was connected through Instagram Login.",
-        narrative=f"@{connection.username} authorized InstaBoard with: {', '.join(connection.granted_scopes)}. The access token is stored encrypted.",
+        summary=f"@{connection.username} was connected through {via}.",
+        narrative=f"@{connection.username} authorized SocialBoard with: {', '.join(connection.granted_scopes)}. The access token is stored encrypted.",
         target={"label": f"@{connection.username}", "to": "/accounts", "module": "Accounts"}, actor_id=member_id,
         payload={"type": "INSTAGRAM_CONNECTED", "connection_id": connection.id, "scopes": connection.granted_scopes},
     )
-    db.commit()
-    return CallbackResult("connected", connection.id)
+    return connection
 
 
 def apply_profile(connection: InstagramConnection, profile: dict, now: datetime) -> None:
@@ -254,7 +312,7 @@ def disconnect(db: Session, ctx: AuthContext, connection_id: str) -> InstagramCo
         kind_icon_class="text-text-secondary", title="Instagram Account Disconnected",
         summary=f"@{connection.username} was disconnected{f' by {member.name}' if member else ''}.",
         narrative="The encrypted access token and all media, insights and comments fetched for this account were deleted. "
-                  "InstaBoard can no longer call Instagram for it. Revoke the app in Instagram settings to remove Meta's grant too.",
+                  "SocialBoard can no longer call Instagram for it. Revoke the app in Instagram settings to remove Meta's grant too.",
         target={"label": f"@{connection.username}", "to": "/accounts", "module": "Accounts"}, actor_id=ctx.member_id,
         payload={"type": "INSTAGRAM_DISCONNECTED", "connection_id": connection.id},
     )
@@ -325,7 +383,7 @@ def handle_deauthorize(db: Session, settings: Settings, signed_request: str | No
         cancel_active_jobs(db, connection)
         db.execute(delete(InstagramToken).where(InstagramToken.connection_id == connection.id))
         if connection.status != IgConnectionStatus.disconnected:
-            mark_needs_reauth(connection, "app_removed", "InstaBoard was removed from this Instagram account's apps. Reconnect to resume.")
+            mark_needs_reauth(connection, "app_removed", "SocialBoard was removed from this Instagram account's apps. Reconnect to resume.")
             connection.token_expires_at = None
         affected += 1
     return affected

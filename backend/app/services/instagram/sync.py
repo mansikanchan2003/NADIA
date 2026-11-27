@@ -34,7 +34,7 @@ from app.models import InstagramAccountInsight, InstagramComment, InstagramConne
 from app.models.enums import IgSyncStatus
 from app.services.common import utcnow
 
-from .connections import PROFILE_FIELDS, apply_profile, store_token
+from .connections import apply_profile, store_token
 from .crypto import TokenCipher, TokenDecryptError
 from .provider import InstagramClient, ProviderError
 
@@ -50,8 +50,18 @@ ACCOUNT_SERIES_METRICS = ["reach"]  # metric_type=time_series, one value per day
 PROFILE_SNAPSHOT_METRICS = ["followers_count", "follows_count", "media_count"]
 ACCOUNT_RANGE_DAYS = 28
 COMMENT_FIELDS = "id,text,timestamp,username,like_count,hidden,parent_id,replies{id,text,timestamp,username,like_count,hidden,parent_id}"
-INSIGHTS_SCOPE = "instagram_business_manage_insights"
-COMMENTS_SCOPE = "instagram_business_manage_comments"
+# Permission names differ by login setup: instagram_business_* (Instagram login) vs instagram_* (Unified login).
+INSIGHTS_SCOPES = frozenset({"instagram_business_manage_insights", "instagram_manage_insights"})
+COMMENTS_SCOPES = frozenset({"instagram_business_manage_comments", "instagram_manage_comments"})
+
+
+def has_insights_scope(scopes) -> bool:
+    return bool(INSIGHTS_SCOPES & set(scopes or []))
+
+
+def has_comments_scope(scopes) -> bool:
+    return bool(COMMENTS_SCOPES & set(scopes or []))
+
 REFRESH_WINDOW = timedelta(days=15)
 FATAL_KINDS = ("token_invalid", "rate_limited", "unavailable", "bad_response")
 
@@ -87,14 +97,14 @@ class SyncEngine:
         self._sync_media()
         scopes = set(self.connection.granted_scopes or [])
         self.checkpoint("media_insights", 40)
-        if INSIGHTS_SCOPE in scopes:
+        if has_insights_scope(scopes):
             self._sync_media_insights()
             self.checkpoint("account_insights", 70)
             self._sync_account_insights()
         else:
-            self._warn("insights_not_granted", "Insights were not fetched: the instagram_business_manage_insights permission was not granted.")
+            self._warn("insights_not_granted", "Insights were not fetched: the Instagram insights permission was not granted.")
         self.checkpoint("comments", 85)
-        if COMMENTS_SCOPE in scopes:
+        if has_comments_scope(scopes):
             self._sync_comments()
         self.checkpoint("finishing", 95)
         self.job.warnings = self.warnings
@@ -115,14 +125,16 @@ class SyncEngine:
         if row is None:
             raise StopSync("token_missing", "No access token is stored for this account. Reconnect it.")
         if row.expires_at and row.expires_at <= now:
-            raise StopSync("token_expired", "The Instagram access token expired (long-lived tokens last 60 days unless refreshed). Reconnect the account.")
+            raise StopSync("token_expired", "The Instagram access token expired. Reconnect the account.")
         try:
             token = self.cipher.decrypt(row.ciphertext, row.key_version)
         except TokenDecryptError:
             raise StopSync("token_unreadable", "The stored token cannot be decrypted with the configured key. Reconnect the account.") from None
         # Refresh rules (Meta): token must be ≥24 h old and unexpired; refresh when within the window.
         last_issue = row.refreshed_at or row.issued_at
-        if row.expires_at and row.expires_at - now < REFRESH_WINDOW and now - last_issue >= timedelta(hours=24):
+        # Unified-login system-user tokens have no refresh endpoint here: they last as configured, then need a reconnect.
+        if (self.client.supports_refresh and row.expires_at and row.expires_at - now < REFRESH_WINDOW
+                and now - last_issue >= timedelta(hours=24)):
             try:
                 fresh = self.client.refresh(token)
             except ProviderError as exc:
@@ -142,7 +154,7 @@ class SyncEngine:
 
     # ---------------------------------------------------------------- profile
     def _sync_profile(self) -> None:
-        profile = self.client.me(self.token, PROFILE_FIELDS)
+        profile = self.client.profile(self.token, self.connection.ig_user_id)
         apply_profile(self.connection, profile, self.observed)
         hour = self.observed.replace(minute=0, second=0, microsecond=0)
         for metric in PROFILE_SNAPSHOT_METRICS:

@@ -109,7 +109,7 @@ def test_empty_workspace_singletons_return_404(empty_client):
 
 def test_empty_workspace_still_knows_who_you_are(empty_client):
     assert empty_client.get(api("/workspace")).json()["id"] == "ws-eko-india"
-    assert empty_client.get(api("/me")).json()["id"] == "usr-priya"
+    assert empty_client.get(api("/me")).json()["id"] == "usr-mansi"
 
 
 def test_empty_workspace_counts(empty_client):

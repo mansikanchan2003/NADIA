@@ -23,7 +23,7 @@ from app.core.config import Settings
 
 from .errors import AIAuthError, AIDisabledError, AIInvalidOutputError, AIProviderUnavailableError, AIRateLimitedError, AIRequestError, AITimeoutError
 
-logger = logging.getLogger("instaboard.ai")
+logger = logging.getLogger("socialboard.ai")
 for _noisy in ("httpx", "httpcore"):
     logging.getLogger(_noisy).setLevel(logging.WARNING)
 

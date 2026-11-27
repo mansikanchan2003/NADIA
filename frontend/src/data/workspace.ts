@@ -13,14 +13,14 @@ export const workspace: Workspace = {
   lastSyncedLabel: 'Synced 12m ago',
 };
 
-export const currentUserId = 'usr-priya';
+export const currentUserId = 'usr-mansi';
 
 export const teamMembers: TeamMember[] = [
   {
-    id: 'usr-priya',
-    name: 'Priya Sharma',
-    email: 'priya.sharma@eko.example',
-    role: 'Growth Lead',
+    id: 'usr-mansi',
+    name: 'Mansi Kanchan',
+    email: 'mansi.kanchan.intern@eko.co.in',
+    role: 'Admin',
     access: 'Owner',
     status: 'active',
     lastActive: 'Active now',

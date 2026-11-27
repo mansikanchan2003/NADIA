@@ -20,16 +20,26 @@ const AccountsPage = lazy(() => import('@/pages/accounts/AccountsPage'));
 const ConnectAccountPage = lazy(() => import('@/pages/accounts/ConnectAccountPage'));
 const AccountDetailPage = lazy(() => import('@/pages/accounts/AccountDetailPage'));
 const LiveAccountDetailPage = lazy(() => import('@/pages/accounts/LiveAccountDetailPage'));
+const PublishPage = lazy(() => import('@/pages/instagram/PublishPage'));
 const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'));
 const ActivityLogPage = lazy(() => import('@/pages/ActivityLogPage'));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
+const AdsDashboardPage = lazy(() => import('@/pages/ads/AdsDashboardPage'));
+const AdsLeadsPage = lazy(() => import('@/pages/ads/AdsLeadsPage'));
+const AdsPerformancePage = lazy(() => import('@/pages/ads/AdsPerformancePage'));
+const AdsExperimentsPage = lazy(() => import('@/pages/ads/AdsExperimentsPage'));
+const AdsSignupsPage = lazy(() => import('@/pages/ads/AdsSignupsPage'));
+const AdsOverviewPage = lazy(() => import('@/pages/ads/AdsOverviewPage'));
+const AdStudioPage = lazy(() => import('@/pages/ads/AdStudioPage'));
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
+const SignupPage = lazy(() => import('@/pages/auth/SignupPage'));
 const AcceptInvitePage = lazy(() => import('@/pages/auth/AcceptInvitePage'));
 
 /** Route table. Each path maps to a screen in design-reference/ (see README "Screen map"). */
 export const routes: RouteObject[] = [
-  // Public screens (api mode). In demo mode they redirect to the dashboard.
+  // Public screens. In demo mode sign-in / sign-up are shown read-only (there are no accounts without the API).
   { path: '/login', element: <Suspense fallback={null}><LoginPage /></Suspense> },
+  { path: '/signup', element: <Suspense fallback={null}><SignupPage /></Suspense> },
   { path: '/accept-invite', element: <Suspense fallback={null}><AcceptInvitePage /></Suspense> },
   {
     path: '/',
@@ -49,6 +59,13 @@ export const routes: RouteObject[] = [
       { path: 'audience', element: <AudiencePage /> },
       { path: 'comments', element: <CommentsPage /> },
       { path: 'leads', element: <LeadsPage /> },
+      { path: 'ads', element: <AdsDashboardPage /> },
+      { path: 'ads/leads', element: <AdsLeadsPage /> },
+      { path: 'ads/performance', element: <AdsPerformancePage /> },
+      { path: 'ads/experiments', element: <AdsExperimentsPage /> },
+      { path: 'ads/signups', element: <AdsSignupsPage /> },
+      { path: 'ads/overview', element: <AdsOverviewPage /> },
+      { path: 'ads/studio', element: <AdStudioPage /> },
       { path: 'ai-insights', element: <AiInsightsPage /> },
       { path: 'ai-insights/:insightId', element: <AiInsightDetailPage /> },
       { path: 'reports', element: <ReportsPage /> },
@@ -57,6 +74,7 @@ export const routes: RouteObject[] = [
       { path: 'accounts/connect', element: <ConnectAccountPage /> },
       { path: 'accounts/live/:connectionId', element: <LiveAccountDetailPage /> },
       { path: 'accounts/:accountId', element: <AccountDetailPage /> },
+      { path: 'instagram/publish', element: <PublishPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'activity', element: <ActivityLogPage /> },
       { path: 'settings', element: <SettingsPage /> },

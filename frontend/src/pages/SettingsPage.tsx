@@ -1,8 +1,6 @@
-import { modeText } from '@/lib/config';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
-import { Notice } from '@/components/ui/Misc';
-import { Breadcrumbs } from '@/components/layout/PageHeader';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Tabs } from '@/components/ui/Controls';
 import { Icon } from '@/components/ui/Icon';
@@ -18,6 +16,8 @@ import { TeamTab } from '@/features/settings/TeamTab';
 import { sectionLabels, useSettingsDraft } from '@/features/settings/useSettingsDraft';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useQuery } from '@/hooks/useQuery';
+import { useT } from '@/i18n/I18nContext';
+import { modeText } from '@/lib/config';
 import { cn } from '@/lib/format';
 import { accountService } from '@/services/accounts';
 import { settingsService } from '@/services/settings';
@@ -27,11 +27,15 @@ import type { SettingsSection, SettingsTab } from '@/types/settings';
 const TAB_IDS: SettingsTab[] = ['general', 'workspace', 'instagram', 'data-sync', 'ai', 'notifications', 'security'];
 const sectionForTab: Partial<Record<SettingsTab, SettingsSection>> = { general: 'general', 'data-sync': 'sync', ai: 'ai', notifications: 'notifications' };
 
-const DirtyDot = () => <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-label="unsaved changes" />;
+function DirtyDot() {
+  const t = useT();
+  return <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-label={t('Unsaved changes')} />;
+}
 
 function SettingsSkeleton() {
+  const t = useT();
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" role="status" aria-label="Loading settings">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" role="status" aria-label={t('Loading settings')}>
       <div className="lg:col-span-2 space-y-6">
         <Skeleton className="h-64" />
         <Skeleton className="h-48" />
@@ -42,7 +46,8 @@ function SettingsSkeleton() {
 }
 
 export default function SettingsPage() {
-  useDocumentTitle('Settings');
+  const t = useT();
+  useDocumentTitle(t('Settings'));
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab') as SettingsTab | null;
@@ -54,21 +59,26 @@ export default function SettingsPage() {
   const accountsQ = useQuery('accounts:list', accountService.list);
   const teamQ = useQuery('workspace:team', workspaceService.team);
 
+  const sectionNames = (list: SettingsSection[]) => list.map((c) => t(sectionLabels[c])).join(', ');
+
   const form = useSettingsDraft(settingsQ.data, (_result, changed) =>
     toast({
-      title: 'Workspace settings saved',
-      description: `${changed.map((c) => sectionLabels[c]).join(', ')} ${modeText("updated in this session's in-memory demo store and recorded in the Activity Log. No backend services were reconfigured.", 'saved to the InstaBoard database and recorded in the Activity Log. No scheduler, AI engine or notification provider is connected yet.')}`,
+      title: t('Settings saved'),
+      description: modeText(
+        t('Saved for this demo session only: {sections}.', { sections: sectionNames(changed) }),
+        t('Saved: {sections}.', { sections: sectionNames(changed) }),
+      ),
     }),
   );
 
-  const setTab = (t: SettingsTab) => {
-    const next = new URLSearchParams(params);
-    next.set('tab', t);
-    setParams(next, { replace: true });
+  const setTab = (next: SettingsTab) => {
+    const p = new URLSearchParams(params);
+    p.set('tab', next);
+    setParams(p, { replace: true });
   };
 
-  const dirty = (t: SettingsTab) => {
-    const s = sectionForTab[t];
+  const dirty = (id: SettingsTab) => {
+    const s = sectionForTab[id];
     return !!s && form.dirtySections.includes(s);
   };
   const canManageSettings = useAuth().can('settings:manage');
@@ -78,77 +88,51 @@ export default function SettingsPage() {
   const connectedOk = accounts.some((a) => a.status === 'connected');
 
   const tabs = [
-    { value: 'general' as const, icon: 'domain', label: <>General{dirty('general') && <DirtyDot />}</> },
-    { value: 'workspace' as const, icon: 'groups', label: 'Workspace & Team', count: teamQ.data?.length },
+    { value: 'general' as const, icon: 'tune', label: <>{t('General')}{dirty('general') && <DirtyDot />}</> },
+    { value: 'workspace' as const, icon: 'groups', label: t('Team'), count: teamQ.data?.length },
     {
       value: 'instagram' as const,
       icon: 'hub',
       label: (
         <>
-          Instagram Integrations
+          {t('Instagram')}
           <span className={cn('w-2 h-2 rounded-full', connectedOk ? 'bg-status-active' : 'bg-status-paused')} aria-hidden />
         </>
       ),
     },
-    { value: 'data-sync' as const, icon: 'sync_saved_locally', label: <>Data Synchronization{dirty('data-sync') && <DirtyDot />}</> },
-    {
-      value: 'ai' as const,
-      icon: 'auto_awesome',
-      iconClassName: 'text-ai-accent',
-      label: (
-        <>
-          AI Preferences
-          <span className="px-1.5 rounded-full bg-ai-subtle text-[10px] font-bold text-ai-accent border border-ai-border">v4.2</span>
-          {dirty('ai') && <DirtyDot />}
-        </>
-      ),
-    },
-    { value: 'notifications' as const, icon: 'notifications_active', label: <>Notifications{dirty('notifications') && <DirtyDot />}</> },
-    { value: 'security' as const, icon: 'security', label: 'Security & Privacy' },
+    { value: 'data-sync' as const, icon: 'sync', label: <>{t('Data sync')}{dirty('data-sync') && <DirtyDot />}</> },
+    { value: 'ai' as const, icon: 'auto_awesome', iconClassName: 'text-ai-accent', label: <>{t('AI')}{dirty('ai') && <DirtyDot />}</> },
+    { value: 'notifications' as const, icon: 'notifications', label: <>{t('Notifications')}{dirty('notifications') && <DirtyDot />}</> },
+    { value: 'security' as const, icon: 'lock', label: t('Security') },
   ];
 
   return (
     <div className="pb-4">
-      {/* Page header */}
-      <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-border-strong">
-        <div className="min-w-0">
-          <Breadcrumbs items={[{ label: 'InstaBoard Enterprise', to: '/dashboard' }, { label: 'Settings & Workspace' }]} className="mb-1.5" />
-          <h1 className="font-headline-lg text-headline-md md:text-headline-lg text-text-primary font-bold tracking-tight">Settings &amp; Workspace Configuration</h1>
-          <p className="font-body-md text-body-md text-text-secondary mt-0.5">
-            Configure enterprise parameters, Meta Graph OAuth tokens, sync cadence, and operator permissions for Eko India Financial Services.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 flex-wrap shrink-0">
-          {form.isDirty ? (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <span>Unsaved changes</span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded bg-status-active-subtle border border-emerald-200 text-emerald-800 text-xs font-medium">
-              <span className="w-2 h-2 rounded-full bg-status-active" />
-              <span>{modeText('All changes saved (demo store)', 'All changes saved')}</span>
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={form.save}
-            disabled={!canSave}
-            className="h-9 px-4 rounded bg-primary-container text-text-primary font-label-md text-label-md font-bold hover:bg-brand-primary-hover shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Icon name={form.isSaving ? 'progress_activity' : 'check'} className={cn('text-[18px]', form.isSaving && 'animate-spin')} />
-            <span>{form.isSaving ? 'Saving…' : 'Save Changes'}</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('Settings')}
+        description={t('Your workspace, team and account.')}
+        className="mb-6"
+        actions={
+          <>
+            <span className={cn('flex items-center gap-1.5 text-body-sm', form.isDirty ? 'text-amber-300' : 'text-text-tertiary')}>
+              <span className={cn('w-2 h-2 rounded-full', form.isDirty ? 'bg-amber-500' : 'bg-status-active')} />
+              {form.isDirty ? t('Unsaved changes') : t('All changes saved')}
+            </span>
+            <Button variant="primary" size="md" icon="check" onClick={form.save} disabled={!canSave} loading={form.isSaving}>
+              {form.isSaving ? t('Saving…') : t('Save changes')}
+            </Button>
+          </>
+        }
+      />
 
       {!canManageSettings && tab !== 'security' && (
-        <Notice tone="info" title="Read-only settings" className="mb-4">
-          Your role can view workspace settings but not change them. Ask a workspace owner or admin for changes.
-        </Notice>
+        <p className="mb-4 flex items-center gap-1.5 text-body-sm text-text-secondary">
+          <Icon name="visibility" className="text-[1rem] text-text-tertiary" />
+          {t('You can view these settings. Ask an owner or admin to change them.')}
+        </p>
       )}
 
-      <Tabs tabs={tabs} value={tab} onChange={setTab} ariaLabel="Settings sections" className="mb-6" />
+      <Tabs tabs={tabs} value={tab} onChange={setTab} ariaLabel={t('Settings sections')} className="mb-6" />
 
       <div role="tabpanel" aria-label={tab}>
         <QueryState query={settingsQ} loading={<SettingsSkeleton />}>
@@ -177,8 +161,8 @@ export default function SettingsPage() {
                 {tab === 'notifications' && <NotificationsTab s={form.draft} update={form.update} errors={form.errors} />}
                 {tab === 'security' && <SecurityTab session={sessionQ.data} retentionDays={form.draft.sync.retentionDays} />}
                 {form.baseline && (
-                  <p className="mt-4 text-[11px] text-text-tertiary">
-                    Last saved {form.baseline.updatedAt} by {form.baseline.updatedBy}.
+                  <p className="mt-4 text-[0.6875rem] text-text-tertiary">
+                    {t('Last saved {date} by {name}.', { date: form.baseline.updatedAt, name: form.baseline.updatedBy })}
                   </p>
                 )}
               </>
@@ -189,23 +173,21 @@ export default function SettingsPage() {
 
       {/* Sticky unsaved-changes bar */}
       {form.isDirty && (
-        <div className="sticky bottom-4 z-20 mt-6" role="region" aria-label="Unsaved changes">
-          <div className="bg-text-primary text-white rounded-lg shadow-flyout px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="sticky bottom-4 z-20 mt-6" role="region" aria-label={t('Unsaved changes')}>
+          <div className="bg-surface-card border border-border-input text-text-primary rounded-xl shadow-flyout px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
-              <Icon name="edit_note" className="text-[20px] text-primary-container mt-px" />
+              <Icon name="edit_note" className="text-[1.25rem] text-primary-container mt-px" />
               <div className="min-w-0">
-                <p className="text-label-md font-semibold">Unsaved changes in {form.dirtySections.map((s) => sectionLabels[s]).join(', ')}</p>
-                <p className="text-body-sm text-slate-300">
-                  {form.hasErrors ? 'Fix the highlighted fields before saving.' : modeText('Saving stores the configuration in memory for this browser session only.', 'Saving stores the configuration in the InstaBoard database.')}
-                </p>
+                <p className="text-label-md font-semibold">{t('Unsaved changes: {sections}', { sections: sectionNames(form.dirtySections) })}</p>
+                {form.hasErrors && <p className="text-body-sm text-error">{t('Fix the marked fields before saving.')}</p>}
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <Button variant="ghost" className="text-slate-200 hover:text-white hover:bg-white/10" onClick={form.discard} disabled={form.isSaving}>
-                Discard
+              <Button variant="ghost" onClick={form.discard} disabled={form.isSaving}>
+                {t('Discard')}
               </Button>
               <Button variant="primary" icon="check" onClick={form.save} disabled={!canSave} loading={form.isSaving}>
-                Save changes
+                {t('Save changes')}
               </Button>
             </div>
           </div>

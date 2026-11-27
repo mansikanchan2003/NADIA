@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
+import { msg, useT } from '@/i18n/I18nContext';
 import { NotFoundError } from '@/lib/api/source';
 import { cn } from '@/lib/format';
-import type { QueryResult } from '@/hooks/useQuery';
+import { DemoPreviewError, type QueryResult } from '@/hooks/useQuery';
 import { Button } from './Button';
 import { Icon } from './Icon';
 
@@ -11,8 +12,9 @@ export function Skeleton({ className }: { className?: string }) {
 
 /** Generic page skeleton mirroring the export's "Skeleton Shimmer" state. */
 export function PageSkeleton({ kpis = 4 }: { kpis?: number }) {
+  const t = useT();
   return (
-    <div className="space-y-4" role="status" aria-label="Loading">
+    <div className="space-y-4" role="status" aria-label={t('Loading')}>
       <Skeleton className="h-16" />
       <div className={cn('grid gap-4 grid-cols-2', kpis >= 4 ? 'md:grid-cols-4' : 'md:grid-cols-3')}>
         {Array.from({ length: kpis }, (_, i) => (
@@ -21,7 +23,7 @@ export function PageSkeleton({ kpis = 4 }: { kpis?: number }) {
       </div>
       <Skeleton className="h-80" />
       <Skeleton className="h-64" />
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{t('Loading…')}</span>
     </div>
   );
 }
@@ -40,19 +42,20 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-col items-center justify-center text-center py-14 px-6 bg-surface-card border border-dashed border-border-strong rounded-lg', className)}>
-      <div className="w-12 h-12 rounded-full bg-surface-card-subtle flex items-center justify-center mb-3">
-        <Icon name={icon} className="text-[26px] text-text-tertiary" />
+    <div className={cn('flex flex-col items-center justify-center text-center py-12 px-6 bg-surface-card border border-border-strong rounded-xl', className)}>
+      <div className="w-14 h-14 rounded-full bg-status-completed-subtle flex items-center justify-center mb-4">
+        <Icon name={icon} className="text-[1.75rem] text-status-completed" />
       </div>
-      <h3 className="font-headline-sm text-headline-sm text-text-primary">{title}</h3>
-      {description && <p className="text-body-sm text-text-secondary mt-1 max-w-md">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <h3 className="font-heading text-[1.0625rem] font-semibold text-text-primary">{title}</h3>
+      {description && <p className="text-body-sm text-text-secondary mt-1 max-w-sm">{description}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
 
+/** `title` is English source text and is translated here; `error.message` (from the server) is shown as is. */
 export function ErrorState({
-  title = 'Unable to load data',
+  title = msg("Couldn't load this"),
   error,
   onRetry,
   className,
@@ -62,17 +65,18 @@ export function ErrorState({
   onRetry?: () => void;
   className?: string;
 }) {
+  const t = useT();
   const notFound = error instanceof NotFoundError;
   return (
-    <div className={cn('bg-error-container/50 border border-error/20 p-4 rounded-lg flex items-start gap-3', className)} role="alert">
-      <Icon name={notFound ? 'search_off' : 'warning'} className="text-error text-[24px]" />
+    <div className={cn('bg-error-container/50 border border-error/20 p-4 rounded-xl flex items-start gap-3', className)} role="alert">
+      <Icon name={notFound ? 'search_off' : 'warning'} className="text-error text-[1.5rem]" />
       <div className="flex-1">
-        <h4 className="font-bold text-text-primary text-body-md">{notFound ? 'Not found' : title}</h4>
-        <p className="text-body-sm text-text-secondary mt-0.5">{error?.message ?? 'Something went wrong while loading this view.'}</p>
+        <h4 className="font-bold text-text-primary text-body-md">{notFound ? t('Not found') : t(title)}</h4>
+        <p className="text-body-sm text-text-secondary mt-0.5">{error instanceof DemoPreviewError ? t(error.message) : error?.message ?? t('Something went wrong. Please try again.')}</p>
       </div>
       {onRetry && !notFound && (
         <Button size="xs" onClick={onRetry} icon="refresh">
-          Retry
+          {t('Try again')}
         </Button>
       )}
     </div>
@@ -96,9 +100,10 @@ export function QueryState<T>({
   error?: (err: Error | undefined, retry: () => void) => ReactNode;
   children: (data: T) => ReactNode;
 }) {
+  const t = useT();
   if (query.status === 'loading') return <>{loading ?? <PageSkeleton />}</>;
   if (query.status === 'error') return <>{error ? error(query.error, query.refetch) : <ErrorState error={query.error} onRetry={query.refetch} />}</>;
   if (query.status === 'empty' || query.data === undefined)
-    return <>{empty ?? <EmptyState title="Nothing here yet" description="There is no data for the selected filters." />}</>;
+    return <>{empty ?? <EmptyState title={t('Nothing here yet')} description={t('Try changing the filters.')} />}</>;
   return <>{children(query.data)}</>;
 }

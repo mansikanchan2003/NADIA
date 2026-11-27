@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-logger = logging.getLogger("instaboard.api")
+logger = logging.getLogger("socialboard.api")
 
 
 class ApiError(Exception):

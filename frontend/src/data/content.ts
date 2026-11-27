@@ -4,7 +4,7 @@ import { media } from './media';
 /**
  * DEMO DATA — Instagram content items (Content Library, Campaign Detail, Reel Analytics, Dashboard).
  * Per-campaign sums match src/data/campaigns.ts (e.g. the four SBI CSP October creatives add up
- * to the campaign's 842K views / 421K reach / 186 leads).
+ * to the campaign's 84.2K views / 42.1K reach / 186 leads).
  */
 export const contentItems: ContentItem[] = [
   {
@@ -20,7 +20,7 @@ export const contentItems: ContentItem[] = [
     thumbnailUrl: media.highResolutionThumbnailIndianEntrepreneur.url,
     thumbnailAlt: 'Indian entrepreneur standing outside a rural SBI Customer Service Point kiosk',
     isTopPerformer: true,
-    metrics: { views: 412_000, reach: 210_000, likes: 21_400, comments: 1_606, shares: 4_320, saves: 5_650, engagementRate: 6.2, leads: 98, retention: 42.6 },
+    metrics: { views: 41_200, reach: 21_000, likes: 2140, comments: 1_606, shares: 432, saves: 565, engagementRate: 6.2, leads: 98, retention: 42.6 },
   },
   {
     id: 'become-an-sbi-csp-today',
@@ -33,7 +33,7 @@ export const contentItems: ContentItem[] = [
     durationSec: 58,
     thumbnailUrl: media.corporatePortraitEnergeticYoungIndian.url,
     thumbnailAlt: 'Young Indian woman holding a tablet showcasing banking kiosk software',
-    metrics: { views: 245_000, reach: 118_000, likes: 14_200, comments: 1_020, shares: 2_410, saves: 4_200, engagementRate: 5.1, leads: 52, retention: 31.4 },
+    metrics: { views: 24_500, reach: 11_800, likes: 1420, comments: 1_020, shares: 241, saves: 420, engagementRate: 5.1, leads: 52, retention: 31.4 },
   },
   {
     id: 'digital-banking-rural-india',
@@ -46,7 +46,7 @@ export const contentItems: ContentItem[] = [
     slides: 4,
     thumbnailUrl: media.cleanInfographicCarouselSlideShowcasing.url,
     thumbnailAlt: 'Infographic carousel slide with AePS terminal instructions',
-    metrics: { views: 115_000, reach: 62_000, likes: 4_600, comments: 412, shares: 1_340, saves: 1_050, engagementRate: 4.4, leads: 24 },
+    metrics: { views: 11_500, reach: 6200, likes: 460, comments: 412, shares: 134, saves: 105, engagementRate: 4.4, leads: 24 },
   },
   {
     id: 'open-your-csp-today',
@@ -58,7 +58,7 @@ export const contentItems: ContentItem[] = [
     publishedAt: '2024-10-18',
     thumbnailUrl: media.officialPromotionalAnnouncementBannerCard.url,
     thumbnailAlt: 'Promotional banner card for the Eko kiosk partnership',
-    metrics: { views: 70_000, reach: 31_000, likes: 2_600, comments: 176, shares: 572, saves: 400, engagementRate: 3.9, leads: 12 },
+    metrics: { views: 7000, reach: 3100, likes: 260, comments: 176, shares: 57, saves: 40, engagementRate: 3.9, leads: 12 },
   },
   {
     id: 'daily-income-eko-csp-mitra',
@@ -71,7 +71,7 @@ export const contentItems: ContentItem[] = [
     durationSec: 38,
     thumbnailUrl: media.energeticYoungIndianBusinessOwner.url,
     thumbnailAlt: 'Young business owner reviewing digital payment receipts at a service counter',
-    metrics: { views: 328_100, reach: 171_000, likes: 11_800, comments: 742, shares: 2_260, saves: 210, engagementRate: 4.6, leads: 82, retention: 38.2 },
+    metrics: { views: 32_810, reach: 17_100, likes: 1180, comments: 742, shares: 226, saves: 21, engagementRate: 4.6, leads: 82, retention: 38.2 },
   },
   {
     id: 'open-your-csp-business',
@@ -84,7 +84,7 @@ export const contentItems: ContentItem[] = [
     durationSec: 30,
     thumbnailUrl: media.shortFormVideoPreviewFrame.url,
     thumbnailAlt: 'Shop owner affixing the Eko and SBI CSP partner board to the shopfront',
-    metrics: { views: 70_000, reach: 31_000, likes: 2_900, comments: 194, shares: 512, saves: 98, engagementRate: 3.9, leads: 12, retention: 29.5 },
+    metrics: { views: 7000, reach: 3100, likes: 290, comments: 194, shares: 51, saves: 10, engagementRate: 3.9, leads: 12, retention: 29.5 },
   },
   {
     id: 'aeps-commission-guide',
@@ -97,7 +97,7 @@ export const contentItems: ContentItem[] = [
     durationSec: 51,
     thumbnailUrl: media.biometricAadhaarFingerprintScannerDevice.url,
     thumbnailAlt: 'Biometric Aadhaar fingerprint scanner next to a micro ATM device',
-    metrics: { views: 264_900, reach: 148_000, likes: 6_400, comments: 386, shares: 1_240, saves: 140, engagementRate: 4.3, leads: 41, retention: 34.8 },
+    metrics: { views: 26_490, reach: 14_800, likes: 640, comments: 386, shares: 124, saves: 14, engagementRate: 4.3, leads: 41, retention: 34.8 },
   },
   {
     id: 'banking-services-near-you',
@@ -109,7 +109,7 @@ export const contentItems: ContentItem[] = [
     publishedAt: '2024-10-15',
     thumbnailUrl: media.cleanSquareInstagramPostGraphic.url,
     thumbnailAlt: 'Customer assistance at an Indian banking kiosk',
-    metrics: { views: 89_000, reach: 48_000, likes: 3_400, comments: 280, shares: 740, saves: 120, engagementRate: 3.82, leads: 18 },
+    metrics: { views: 8900, reach: 4800, likes: 340, comments: 280, shares: 74, saves: 12, engagementRate: 3.82, leads: 18 },
   },
   {
     id: 'financial-literacy-tips',
@@ -122,7 +122,7 @@ export const contentItems: ContentItem[] = [
     slides: 6,
     thumbnailUrl: media.educationalVisualCarouselSlideMicro.url,
     thumbnailAlt: 'Carousel slide showing micro ATM transaction workflows',
-    metrics: { views: 94_000, reach: 52_000, likes: 4_100, comments: 310, shares: 890, saves: 240, engagementRate: 4.65, leads: 15 },
+    metrics: { views: 9400, reach: 5200, likes: 410, comments: 310, shares: 89, saves: 24, engagementRate: 4.65, leads: 15 },
   },
   {
     id: 'csp-day-in-the-life-story',
@@ -135,6 +135,6 @@ export const contentItems: ContentItem[] = [
     durationSec: 15,
     thumbnailUrl: media.indianRuralEntrepreneurSittingDigital.url,
     thumbnailAlt: 'Rural entrepreneur at a digital banking booth counting passbooks',
-    metrics: { views: 21_400, reach: 19_800, likes: 0, comments: 0, shares: 120, saves: 0, engagementRate: 0.56, leads: 0 },
+    metrics: { views: 2140, reach: 1980, likes: 0, comments: 0, shares: 12, saves: 0, engagementRate: 0.56, leads: 0 },
   },
 ];

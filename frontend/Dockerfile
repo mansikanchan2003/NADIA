@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1.7
-# InstaBoard web image: the built React app served by unprivileged nginx, which also reverse-proxies /api to the
+# SocialBoard web image: the built React app served by unprivileged nginx, which also reverse-proxies /api to the
 # backend so the browser talks to ONE origin (first-party session cookie, no cross-origin CORS in production).
-#   docker build -t instaboard-web ./frontend                     # API mode (default)
-#   docker build -t instaboard-web --build-arg VITE_DATA_SOURCE=demo ./frontend   # demo-only static build
+#   docker build -t socialboard-web ./frontend                     # API mode (default)
+#   docker build -t socialboard-web --build-arg VITE_DATA_SOURCE=demo ./frontend   # demo-only static build
 
 FROM node:20-alpine AS build
 WORKDIR /app

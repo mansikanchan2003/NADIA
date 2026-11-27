@@ -1,34 +1,38 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@/hooks/useMutation';
 import { notificationTriggerMeta } from '@/data/settings';
+import { interpolate, msg, useT, type Translate } from '@/i18n/I18nContext';
 import { settingsService } from '@/services/settings';
 import type { SettingsSection, WorkspaceSettings } from '@/types/settings';
 
 export type SettingsErrors = Partial<Record<string, string>>;
 
+/** English section names (translate with t()). */
 export const sectionLabels: Record<SettingsSection, string> = {
-  general: 'General',
-  sync: 'Data Synchronization',
-  ai: 'AI Preferences',
-  notifications: 'Notifications',
+  general: msg('General'),
+  sync: msg('Data sync'),
+  ai: msg('AI'),
+  notifications: msg('Notifications'),
 };
 
-export function validateSettings(s: WorkspaceSettings): SettingsErrors {
+const english: Translate = (text, vars) => interpolate(text, vars);
+
+export function validateSettings(s: WorkspaceSettings, t: Translate = english): SettingsErrors {
   const errors: SettingsErrors = {};
   const name = s.general.displayName.trim();
-  if (!name) errors['general.displayName'] = 'Workspace display name is required.';
-  else if (name.length < 3) errors['general.displayName'] = 'Use at least 3 characters.';
-  else if (name.length > 120) errors['general.displayName'] = 'Keep the display name under 120 characters.';
+  if (!name) errors['general.displayName'] = t('Enter a workspace name.');
+  else if (name.length < 3) errors['general.displayName'] = t('Use at least 3 characters.');
+  else if (name.length > 120) errors['general.displayName'] = t('Keep the name under 120 characters.');
 
-  if (s.sync.enabled && !Object.values(s.sync.streams).some(Boolean)) errors['sync.streams'] = 'Select at least one data stream, or turn automated ingestion off.';
-  if (s.ai.enabled && !Object.values(s.ai.categories).some(Boolean)) errors['ai.categories'] = 'Enable at least one synthesis category, or turn the engine off.';
+  if (s.sync.enabled && !Object.values(s.sync.streams).some(Boolean)) errors['sync.streams'] = t('Pick at least one kind of data, or turn auto sync off.');
+  if (s.ai.enabled && !Object.values(s.ai.categories).some(Boolean)) errors['ai.categories'] = t('Pick at least one AI topic, or turn AI off.');
 
   notificationTriggerMeta.forEach((m) => {
-    const t = s.notifications.triggers[m.id];
-    if (!Number.isFinite(t.threshold) || t.threshold < m.min || t.threshold > m.max) {
-      errors[`notifications.${m.id}.threshold`] = `Enter a value between ${m.min} and ${m.max}.`;
+    const trig = s.notifications.triggers[m.id];
+    if (!Number.isFinite(trig.threshold) || trig.threshold < m.min || trig.threshold > m.max) {
+      errors[`notifications.${m.id}.threshold`] = t('Enter a value between {min} and {max}.', { min: m.min, max: m.max });
     }
-    if (t.enabled && t.channels.length === 0) errors[`notifications.${m.id}.channels`] = 'Choose at least one delivery channel.';
+    if (trig.enabled && trig.channels.length === 0) errors[`notifications.${m.id}.channels`] = t('Choose at least one channel.');
   });
   return errors;
 }
@@ -40,6 +44,7 @@ type Updater = (draft: WorkspaceSettings) => void;
  * validation, save (in-memory store via settingsService) and discard.
  */
 export function useSettingsDraft(saved: WorkspaceSettings | undefined, onSaved: (result: WorkspaceSettings, changedSections: SettingsSection[]) => void) {
+  const t = useT();
   const [baseline, setBaseline] = useState<WorkspaceSettings | undefined>(saved);
   const [draft, setDraft] = useState<WorkspaceSettings | undefined>(saved);
 
@@ -59,7 +64,7 @@ export function useSettingsDraft(saved: WorkspaceSettings | undefined, onSaved: 
     return (['general', 'sync', 'ai', 'notifications'] as SettingsSection[]).filter((k) => JSON.stringify(draft[k]) !== JSON.stringify(baseline[k]));
   }, [draft, baseline]);
 
-  const errors = useMemo(() => (draft ? validateSettings(draft) : {}), [draft]);
+  const errors = useMemo(() => (draft ? validateSettings(draft, t) : {}), [draft, t]);
   const hasErrors = Object.keys(errors).length > 0;
 
   const update = useCallback((fn: Updater) => {

@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Dropdown, MenuItem, SearchInput, Select } from '@/components/ui/Controls';
 import { Icon } from '@/components/ui/Icon';
+import { useT } from '@/i18n/I18nContext';
 import type { InstagramAccount } from '@/types/domain';
 import type { ReportStatus, ReportType } from '@/types/reports';
 import { reportStatusMeta, reportTypeOptions } from './reportOptions';
@@ -13,71 +15,73 @@ export interface ReportFilters {
 
 export const defaultReportFilters: ReportFilters = { search: '', type: 'all', status: 'all', account: 'acc-ekoindia' };
 
-function LabeledSelect({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode }) {
-  return (
-    <label className="flex items-center gap-1.5 bg-white border border-border-strong rounded px-2.5 py-1.5">
-      <span className="font-label-sm text-label-sm text-text-secondary">{label}:</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="font-label-md text-label-md font-semibold text-text-primary bg-transparent border-0 p-0 pr-4 focus:ring-0 focus:outline-none cursor-pointer"
-      >
-        {children}
-      </select>
-    </label>
-  );
-}
-
+/** Search + Type + Status. The account filter sits behind "Filters" and only shows when there is more than one account. */
 export function ReportsFilterBar({ filters, onChange, accounts }: { filters: ReportFilters; onChange: (f: ReportFilters) => void; accounts: InstagramAccount[] }) {
+  const t = useT();
   const set = <K extends keyof ReportFilters>(key: K, value: ReportFilters[K]) => onChange({ ...filters, [key]: value });
+  const changed = JSON.stringify(filters) !== JSON.stringify(defaultReportFilters);
   return (
-    <section className="bg-surface-card p-3 rounded border border-border-strong shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-      <div className="relative flex-1 lg:min-w-[280px]">
-        <Icon name="search" className="absolute left-3 top-2.5 text-text-tertiary text-[18px] pointer-events-none" />
-        <input
-          type="search"
-          aria-label="Search reports"
-          value={filters.search}
-          onChange={(e) => set('search', e.target.value)}
-          className="w-full pl-9 pr-3 py-1.5 text-body-md font-body-md bg-white border border-border-strong rounded text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-border-focused"
-          placeholder="Search report name, ID, or campaign..."
-        />
-      </div>
-      <div className="flex items-center flex-wrap gap-2.5">
-        <LabeledSelect label="Type" value={filters.type} onChange={(v) => set('type', v as ReportFilters['type'])}>
-          <option value="all">All Types</option>
+    <section className="flex flex-col md:flex-row md:items-center gap-3">
+      <SearchInput
+        containerClassName="flex-1 md:max-w-sm"
+        aria-label={t('Search reports')}
+        placeholder={t('Search reports')}
+        value={filters.search}
+        onChange={(e) => set('search', e.target.value)}
+      />
+      <div className="flex items-center flex-wrap gap-2">
+        <Select aria-label={t('Type')} value={filters.type} onChange={(e) => set('type', e.target.value as ReportFilters['type'])}>
+          <option value="all">{t('All types')}</option>
           {reportTypeOptions.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(o.label)}
             </option>
           ))}
-        </LabeledSelect>
-        <LabeledSelect label="Status" value={filters.status} onChange={(v) => set('status', v as ReportFilters['status'])}>
-          <option value="all">All Statuses</option>
+        </Select>
+        <Select aria-label={t('Status')} value={filters.status} onChange={(e) => set('status', e.target.value as ReportFilters['status'])}>
+          <option value="all">{t('All statuses')}</option>
           {(Object.keys(reportStatusMeta) as ReportStatus[]).map((s) => (
             <option key={s} value={s}>
-              {reportStatusMeta[s].filterLabel}
+              {t(reportStatusMeta[s].filterLabel)}
             </option>
           ))}
-        </LabeledSelect>
-        <LabeledSelect label="Account" value={filters.account} onChange={(v) => set('account', v)}>
-          <option value="all">All accounts</option>
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              @{a.handle}
-              {a.isPrimary ? ' (Official)' : ''}
-            </option>
-          ))}
-        </LabeledSelect>
-        <button
-          type="button"
-          onClick={() => onChange(defaultReportFilters)}
-          className="p-1.5 rounded hover:bg-surface-canvas text-text-secondary border border-border-strong"
-          title="Reset Filters"
-          aria-label="Reset filters"
-        >
-          <Icon name="restart_alt" className="text-[18px]" />
-        </button>
+        </Select>
+        {accounts.length > 1 && (
+          <Dropdown
+            label={t('Instagram account')}
+            trigger={({ toggle, open }) => (
+              <Button onClick={toggle} aria-expanded={open} icon="tune" className="h-9">
+                {t('Filters')}
+                {filters.account !== 'all' && <span className="w-1.5 h-1.5 rounded-full bg-primary-container" aria-hidden />}
+              </Button>
+            )}
+          >
+            {(close) => (
+              <>
+                <p className="px-3 pt-1 pb-1.5 text-[0.6875rem] font-semibold text-text-tertiary">{t('Instagram account')}</p>
+                <MenuItem active={filters.account === 'all'} onClick={() => (close(), set('account', 'all'))}>
+                  {t('All accounts')}
+                </MenuItem>
+                {accounts.map((a) => (
+                  <MenuItem key={a.id} active={filters.account === a.id} onClick={() => (close(), set('account', a.id))}>
+                    @{a.handle}
+                  </MenuItem>
+                ))}
+              </>
+            )}
+          </Dropdown>
+        )}
+        {changed && (
+          <button
+            type="button"
+            onClick={() => onChange(defaultReportFilters)}
+            className="h-9 px-2 rounded-lg text-label-md font-semibold text-text-secondary hover:text-text-primary flex items-center gap-1"
+            aria-label={t('Reset filters')}
+          >
+            <Icon name="restart_alt" className="text-[1.125rem]" />
+            {t('Reset')}
+          </button>
+        )}
       </div>
     </section>
   );

@@ -14,10 +14,10 @@ from app.services.common import utcnow
 
 from .conftest import TEST_PASSWORD, UNREACHABLE_DB, api, make_settings
 
-PRIYA = "priya.sharma@eko.example"
+OWNER_EMAIL = "mansi.kanchan.intern@eko.co.in"  # seeded workspace owner (member id usr-mansi)
 
 
-def login(client, email=PRIYA, password=TEST_PASSWORD, **headers):
+def login(client, email=OWNER_EMAIL, password=TEST_PASSWORD, **headers):
     return client.post(api("/auth/login"), json={"email": email, "password": password}, headers=headers)
 
 
@@ -32,17 +32,17 @@ def test_login_sets_a_hardened_session_cookie(anon_client):
     response = login(anon_client)
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["user"]["email"] == PRIYA and body["role"] == "Owner" and body["workspace"]["id"] == "ws-eko-india"
+    assert body["user"]["email"] == OWNER_EMAIL and body["role"] == "Owner" and body["workspace"]["id"] == "ws-eko-india"
     assert "write" in body["permissions"] and "admins:manage" in body["permissions"] and len(body["csrfToken"]) == 64
     cookie = response.headers["set-cookie"].lower()
-    assert "instaboard_session=" in cookie and "httponly" in cookie and "samesite=lax" in cookie and "path=/" in cookie
+    assert "socialboard_session=" in cookie and "httponly" in cookie and "samesite=lax" in cookie and "path=/" in cookie
     assert "secure" not in cookie  # COOKIE_SECURE=false in development; enforced true in production (see config tests)
 
 
 def test_passwords_are_never_returned_or_stored_in_plaintext(anon_client, db_session):
     response = login(anon_client)
     assert TEST_PASSWORD not in response.text and "argon2" not in response.text and "password" not in response.json()["user"]
-    user = db_session.scalar(select(User).where(User.email == PRIYA))
+    user = db_session.scalar(select(User).where(User.email == OWNER_EMAIL))
     assert user.password_hash.startswith("$argon2id$") and TEST_PASSWORD not in user.password_hash
     me = adopt(anon_client, response).get(api("/auth/me")).text
     assert "argon2" not in me and TEST_PASSWORD not in me
@@ -54,7 +54,7 @@ def test_invalid_credentials_do_not_reveal_which_part_was_wrong(anon_client):
     assert wrong_password.status_code == unknown_email.status_code == 401
     assert wrong_password.json() == unknown_email.json() == {"error": {"code": "not_authenticated", "message": "Invalid email or password.", "details": None}}
     cookie = wrong_password.headers.get("set-cookie", "").lower()
-    assert "instaboard_session=" not in cookie or "max-age=0" in cookie  # no session is issued (only a cookie deletion)
+    assert "socialboard_session=" not in cookie or "max-age=0" in cookie  # no session is issued (only a cookie deletion)
 
 
 def test_repeated_failures_are_rate_limited(anon_client):
@@ -68,7 +68,7 @@ def test_repeated_failures_are_rate_limited(anon_client):
 def test_login_rejects_foreign_origins_and_extra_fields(anon_client):
     assert login(anon_client, Origin="https://evil.example").status_code == 403
     assert login(anon_client, Origin="http://localhost:5173").status_code == 200
-    extra = anon_client.post(api("/auth/login"), json={"email": PRIYA, "password": TEST_PASSWORD, "role": "Owner"})
+    extra = anon_client.post(api("/auth/login"), json={"email": OWNER_EMAIL, "password": TEST_PASSWORD, "role": "Owner"})
     assert extra.status_code == 422
 
 
@@ -81,7 +81,7 @@ def test_protected_endpoints_reject_anonymous_requests(anon_client):
 
 
 def test_unknown_session_token_is_rejected(anon_client):
-    anon_client.cookies.set("instaboard_session", "forged-token-value")
+    anon_client.cookies.set("socialboard_session", "forged-token-value")
     response = anon_client.get(api("/campaigns"))
     assert response.status_code == 401 and response.json()["error"]["code"] == "session_expired"
 
@@ -113,7 +113,7 @@ def test_idle_and_absolute_expiry(client, db_session):
     db_session.commit()
     expired = client.get(api("/campaigns"))
     assert expired.status_code == 401 and expired.json()["error"]["code"] == "session_expired"
-    assert "instaboard_session=" in expired.headers.get("set-cookie", "")  # dead cookie is cleared
+    assert "socialboard_session=" in expired.headers.get("set-cookie", "")  # dead cookie is cleared
 
 
 def test_absolute_expiry_cannot_be_extended(client, db_session):

@@ -1,50 +1,41 @@
+import { KpiCard } from '@/components/ui/KpiCard';
 import { Skeleton } from '@/components/ui/States';
-import { cn, formatNumber } from '@/lib/format';
+import { msg, useT } from '@/i18n/I18nContext';
+import { formatNumber } from '@/lib/format';
 import type { LeadPipelineSummary } from '@/types/domain';
 
-/** Pipeline funnel stat cards (period totals) — markup follows the export's view-leads cards. */
+/** Four lead numbers for the period: comment questions, likely leads, leads and new agents. */
 export function LeadKpis({ summary }: { summary: LeadPipelineSummary }) {
+  const t = useT();
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <Stat label="Total Comment Inquiries" value={formatNumber(summary.totalCommentInquiries)} note="All Instagram comments" noteClass="text-text-tertiary" />
-      <Stat
-        label="AI Filtered Potential"
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <KpiCard label={msg('Comment questions')} icon="chat_bubble" tone="teal" value={formatNumber(summary.totalCommentInquiries)} hint={msg('All questions asked in Instagram comments.')} />
+      <KpiCard
+        label={msg('Likely leads')}
+        icon="auto_awesome"
+        tone="ai"
         value={formatNumber(summary.aiFilteredPotential)}
-        note={`${summary.aiIntentRate.toFixed(1)}% intent rate`}
-        noteClass="text-status-active font-semibold"
+        footnote={t('{rate}% of comments', { rate: summary.aiIntentRate.toFixed(1) })}
+        hint={msg('Comments that AI thinks show real interest.')}
       />
-      <Stat
-        label="Qualified Campaign Leads"
-        value={formatNumber(summary.qualifiedLeads)}
-        note={`${summary.qualifiedLeadsDelta >= 0 ? '+' : '−'}${Math.abs(summary.qualifiedLeadsDelta).toFixed(1)}% this month`}
-        noteClass="text-status-active font-bold"
-        highlight
-      />
-      <Stat
-        label="Converted Operators"
+      <KpiCard label={msg('Leads')} icon="person_add" value={formatNumber(summary.qualifiedLeads)} delta={summary.qualifiedLeadsDelta} deltaLabel={msg('vs last month')} highlight />
+      <KpiCard
+        label={msg('Became agents')}
+        icon="verified"
+        tone="success"
         value={formatNumber(summary.convertedOperators)}
-        note={`${summary.closeRate.toFixed(1)}% close rate`}
-        noteClass="text-status-completed font-semibold"
+        footnote={t('{rate}% of leads', { rate: summary.closeRate.toFixed(1) })}
       />
-    </div>
-  );
-}
-
-function Stat({ label, value, note, noteClass, highlight }: { label: string; value: string; note: string; noteClass: string; highlight?: boolean }) {
-  return (
-    <div className={cn('bg-surface-card border rounded-lg p-3', highlight ? 'border-primary-container bg-amber-50/20' : 'border-border-strong')}>
-      <span className={cn('text-xs block', highlight ? 'text-on-primary-container font-bold' : 'text-text-secondary')}>{label}</span>
-      <span className="text-xl font-bold text-text-primary mt-1 block tnum">{value}</span>
-      <span className={cn('text-[11px]', noteClass)}>{note}</span>
     </div>
   );
 }
 
 export function LeadKpisSkeleton() {
+  const t = useT();
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4" role="status" aria-label="Loading lead summary">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" role="status" aria-label={t('Loading…')}>
       {Array.from({ length: 4 }, (_, i) => (
-        <Skeleton key={i} className="h-[86px]" />
+        <Skeleton key={i} className="h-28" />
       ))}
     </div>
   );

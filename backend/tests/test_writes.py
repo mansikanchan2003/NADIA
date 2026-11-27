@@ -1,4 +1,4 @@
-"""Write endpoints used by the frontend (all local to InstaBoard; nothing reaches Instagram/Meta/AI)."""
+"""Write endpoints used by the frontend (all local to SocialBoard; nothing reaches Instagram/Meta/AI)."""
 
 from __future__ import annotations
 
@@ -145,7 +145,7 @@ def test_settings_save_records_an_audit_entry(client):
     settings["general"]["displayName"] = "Eko India (renamed)"
     saved = client.put(api("/settings"), json=settings)
     assert saved.status_code == 200
-    assert saved.json()["general"]["displayName"] == "Eko India (renamed)" and saved.json()["updatedBy"] == "Priya Sharma"
+    assert saved.json()["general"]["displayName"] == "Eko India (renamed)" and saved.json()["updatedBy"] == "Mansi Kanchan"
     latest = client.get(api("/activity"), params={"limit": 1}).json()[0]
     assert latest["title"] == "Workspace Settings Updated"
     assert latest["diff"] == [{"field": "Workspace display name", "before": "Eko India Financial Services", "after": "Eko India (renamed)"}]
@@ -167,7 +167,7 @@ def test_team_management(client):
     assert member["status"] == "invited" and member["name"] == "New Person"
     assert client.post(api("/workspace/members"), json={"email": "new.person@eko.example", "access": "Viewer"}).status_code == 409
     assert client.patch(api(f"/workspace/members/{member['id']}"), json={"access": "Editor"}).json()["access"] == "Editor"
-    assert client.patch(api("/workspace/members/usr-priya"), json={"access": "Viewer"}).status_code == 409  # owner
+    assert client.patch(api("/workspace/members/usr-mansi"), json={"access": "Viewer"}).status_code == 409  # owner
     assert client.patch(api(f"/workspace/members/{member['id']}"), json={"access": "Owner"}).status_code == 422
     assert client.delete(api(f"/workspace/members/{member['id']}")).json() == {"id": member["id"]}
-    assert client.delete(api("/workspace/members/usr-priya")).status_code == 409
+    assert client.delete(api("/workspace/members/usr-mansi")).status_code == 409

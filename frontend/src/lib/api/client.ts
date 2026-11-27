@@ -2,7 +2,7 @@ import { config } from '@/lib/config';
 import { ApiNotFoundError } from './errors';
 
 /**
- * HTTP client for the InstaBoard FastAPI backend (used when VITE_DATA_SOURCE=api).
+ * HTTP client for the SocialBoard FastAPI backend (used when VITE_DATA_SOURCE=api).
  * In demo mode (the default) nothing calls this, so the prototype makes no network requests.
  *
  * Errors are surfaced, never swallowed: there is no fallback to demo data after an API failure,
@@ -37,13 +37,14 @@ export function setCsrfToken(token: string | null) {
 }
 
 /** Fired when the API answers 401 (no / expired / revoked session). `AuthProvider` listens. */
-export const UNAUTHORIZED_EVENT = 'instaboard:unauthorized';
+export const UNAUTHORIZED_EVENT = 'socialboard:unauthorized';
 
 async function request<T>(method: Method, path: string, body?: unknown, init?: RequestInit): Promise<T> {
   const url = `${config.apiBaseUrl}${path}`;
   let res: Response;
   try {
     res = await fetch(url, {
+      ...init,
       method,
       credentials: 'include',
       headers: {
@@ -52,11 +53,10 @@ async function request<T>(method: Method, path: string, body?: unknown, init?: R
         ...(method !== 'GET' && csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
         ...(init?.headers ?? {}),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      ...init,
+      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(`Cannot reach the InstaBoard API at ${config.apiBaseUrl}. Is the backend running?`, 0, 'network_error');
+    throw new ApiError(`Cannot reach the SocialBoard API at ${config.apiBaseUrl}. Is the backend running?`, 0, 'network_error');
   }
 
   const text = await res.text();
@@ -86,4 +86,6 @@ export const apiClient = {
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   delete: <T>(path: string) => request<T>('DELETE', path),
+  /** Raw bytes upload (e.g. an Ad Studio picture): the body is sent as-is with its own Content-Type. */
+  putBinary: <T>(path: string, file: Blob, contentType: string) => request<T>('PUT', path, file, { headers: { 'Content-Type': contentType } }),
 };

@@ -1,67 +1,59 @@
+import { InfoTip } from '@/components/ui/InfoTip';
+import { msg, useT } from '@/i18n/I18nContext';
 import { modeText } from '@/lib/config';
-import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/format';
 import type { AiCategory, AiSettings } from '@/types/settings';
 import type { SectionProps } from './GeneralTab';
-import { FieldError, inputCls, labelCls, SettingsCard, Switch } from './settingsUi';
+import { FieldError, inputCls, labelCls, SectionTitle, SettingsCard, Switch } from './settingsUi';
 
 const categories: Array<{ id: AiCategory; label: string; detail: string }> = [
-  { id: 'campaignDiagnostics', label: 'Campaign Performance Diagnostics', detail: 'Identifies top-performing creative assets and flags underperforming CTR outliers.' },
-  { id: 'fatigueAlerts', label: 'Content & Reel Fatigue Alerts', detail: 'Detects engagement decay when creative assets cross optimal exposure saturation.' },
-  { id: 'sentiment', label: 'Comment Sentiment & Intent Classification', detail: 'Classifies inbound user remarks into Positive, Neutral, Inquiries, or Service Complaints.' },
-  { id: 'leadAttribution', label: 'High-Intent Lead Attribution', detail: 'Scores comment queries exhibiting high partner agent onboarding intent.' },
+  { id: 'campaignDiagnostics', label: msg('Campaign check-ups'), detail: msg('Finds your best posts and the ones falling behind.') },
+  { id: 'fatigueAlerts', label: msg('Tired content alerts'), detail: msg('Warns when people start losing interest in a post.') },
+  { id: 'sentiment', label: msg('Comment mood'), detail: msg('Sorts comments into happy, neutral, questions and complaints.') },
+  { id: 'leadAttribution', label: msg('Lead spotting'), detail: msg('Finds comments from people who may want to join.') },
 ];
 
 export function AiTab({ s, update, errors }: SectionProps) {
+  const t = useT();
   const ai = s.ai;
   return (
     <section className="flex flex-col gap-6">
       <SettingsCard>
-        <div className="flex items-start justify-between gap-4 pb-4 mb-4 border-b border-border-strong">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-headline-sm text-headline-sm text-text-primary font-bold">InstaBoard Synthesis Engine v4.2</h2>
-              <span
-                className={cn(
-                  'px-2 py-0.5 rounded-full font-label-code text-label-code border',
-                  ai.enabled ? 'bg-ai-subtle text-ai-accent border-ai-border' : 'bg-surface-card-subtle text-text-secondary border-border-strong',
-                )}
-              >
-                {ai.enabled ? 'ACTIVE' : 'PAUSED'}
-              </span>
-            </div>
-            <p className="font-body-sm text-body-sm text-text-secondary mt-1">
-              Governs algorithmic narrative generation, comment sentiment extraction, and automated lead score classification.
-            </p>
-          </div>
-          <Switch size="md" tone="ai" label="AI synthesis engine" checked={ai.enabled} onChange={(v) => update((d) => void (d.ai.enabled = v))} />
-        </div>
+        <SectionTitle
+          title={
+            <>
+              {t('AI insights')}
+              <InfoTip text={t('Anything made by AI is marked as AI. Check it before you act on it.')} />
+            </>
+          }
+          subtitle={t('Choose what the AI looks at for you.')}
+          actions={<Switch size="md" tone="ai" label={t('AI insights')} checked={ai.enabled} onChange={(v) => update((d) => void (d.ai.enabled = v))} />}
+        />
 
         <div className={cn('transition-opacity', !ai.enabled && 'opacity-60')}>
-          <span className="font-label-sm text-label-sm font-bold text-text-primary block mb-3">Enabled AI Synthesis Categories:</span>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {categories.map((c) => (
-              <label key={c.id} className="flex items-start gap-3 p-3 rounded border border-border-strong bg-surface-canvas cursor-pointer hover:border-ai-border transition-colors">
+              <label key={c.id} className="flex items-start gap-3 p-3 rounded-xl border border-border-strong cursor-pointer hover:border-ai-border transition-colors">
                 <input
                   type="checkbox"
                   disabled={!ai.enabled}
                   checked={ai.categories[c.id]}
                   onChange={(e) => update((d) => void (d.ai.categories[c.id] = e.target.checked))}
-                  className="rounded text-indigo-600 focus:ring-indigo-500 mt-1 cursor-pointer"
+                  className="rounded text-purple-400 focus:ring-purple-500 mt-1 cursor-pointer"
                 />
                 <div>
-                  <span className="font-label-md text-label-md font-semibold text-text-primary">{c.label}</span>
-                  <p className="text-xs text-text-secondary mt-0.5">{c.detail}</p>
+                  <span className="text-label-md font-semibold text-text-primary">{t(c.label)}</span>
+                  <p className="text-xs text-text-secondary mt-0.5">{t(c.detail)}</p>
                 </div>
               </label>
             ))}
           </div>
           <FieldError message={errors['ai.categories']} />
 
-          <div className="pt-4 mt-6 border-t border-border-strong grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
               <label htmlFor="ai-confidence" className={labelCls}>
-                Minimum Confidence Threshold
+                {t('How sure the AI must be')}
               </label>
               <select
                 id="ai-confidence"
@@ -70,15 +62,14 @@ export function AiTab({ s, update, errors }: SectionProps) {
                 value={ai.confidenceThreshold}
                 onChange={(e) => update((d) => void (d.ai.confidenceThreshold = Number(e.target.value) as AiSettings['confidenceThreshold']))}
               >
-                <option value={90}>90% - High Precision (Suppresses false positives)</option>
-                <option value={80}>80% - Balanced Guidance</option>
-                <option value={70}>70% - Exploratory Insights</option>
+                <option value={90}>{t('90%: fewer, safer tips')}</option>
+                <option value={80}>{t('80%: balanced')}</option>
+                <option value={70}>{t('70%: more ideas')}</option>
               </select>
-              <span className="text-xs text-text-tertiary mt-1 block">Suppresses speculative narrative unless algorithmic confidence exceeds benchmark.</span>
             </div>
             <div>
               <label htmlFor="ai-sample" className={labelCls}>
-                Minimum Analytical Sample Size
+                {t('Minimum data needed')}
               </label>
               <select
                 id="ai-sample"
@@ -87,30 +78,15 @@ export function AiTab({ s, update, errors }: SectionProps) {
                 value={ai.minSampleSize}
                 onChange={(e) => update((d) => void (d.ai.minSampleSize = Number(e.target.value) as AiSettings['minSampleSize']))}
               >
-                <option value={500}>n ≥ 500 interactions (Enterprise Recommended)</option>
-                <option value={250}>n ≥ 250 interactions</option>
-                <option value={1000}>n ≥ 1,000 interactions</option>
+                <option value={500}>{t('{count} interactions (recommended)', { count: '500' })}</option>
+                <option value={250}>{t('{count} interactions', { count: '250' })}</option>
+                <option value={1000}>{t('{count} interactions', { count: '1,000' })}</option>
               </select>
-              <span className="text-xs text-text-tertiary mt-1 block">Ensures statistical robustness prior to generating categorical recommendations.</span>
             </div>
           </div>
         </div>
 
-        <div className="p-3.5 rounded bg-ai-subtle border border-ai-border flex items-start gap-3">
-          <Icon name="auto_awesome" className="text-ai-accent text-[22px]" />
-          <div>
-            <div className="font-label-md text-label-md font-bold text-ai-accent">Mandatory AI Transparency Disclosure</div>
-            <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">
-              AI interpretations and predictions are always explicitly marked with{' '}
-              <span className="font-label-code text-label-code bg-white text-indigo-900 px-1 border border-indigo-200">[AI-GENERATED]</span> or{' '}
-              <span className="font-label-code text-label-code bg-white text-indigo-900 px-1 border border-indigo-200">[AI-ESTIMATED]</span> tags. InstaBoard algorithms do NOT infer
-              real-world identities, biometric identities, or unverifiable metrics.
-            </p>
-          </div>
-        </div>
-        <p className="font-body-sm text-body-sm text-text-tertiary mt-3 italic">
-          {modeText('In this prototype AI insights are pre-written sample content; these preferences are stored in memory only and no model is invoked. No credentials or API keys are exposed.', 'AI insights are pre-written sample content; these preferences are saved in the InstaBoard database but no model is invoked. No credentials or API keys are exposed.')}
-        </p>
+        <p className="text-body-sm text-text-tertiary mt-5">{modeText(t('AI text in this demo is sample content. No AI model is called.'), t('These choices are saved. They do not change the AI pages yet.'))}</p>
       </SettingsCard>
     </section>
   );

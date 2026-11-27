@@ -84,7 +84,7 @@ def test_database_rejects_a_second_active_job_for_an_account(owner, connection):
 
 
 def test_sync_is_unavailable_without_a_broker(ig_client_as):
-    owner = ig_client_as("usr-priya")
+    owner = ig_client_as("usr-mansi")
     account = connect(owner)
     owner.app.state.job_dispatcher = None
     response = owner.post(api(f"/integrations/instagram/accounts/{account}/sync"))
@@ -265,7 +265,7 @@ def test_scheduler_queues_due_accounts_once_and_skips_ineligible_ones(owner, con
 
 
 def test_scheduler_respects_disabled_flag_and_batch_size(ig_client_as, connection):
-    owner = ig_client_as("usr-priya", sync_scheduler_enabled=False)
+    owner = ig_client_as("usr-mansi", sync_scheduler_enabled=False)
     connect(owner)
     with owner.app.state.session_factory() as db:
         db.execute(update(InstagramSyncRun).values(status="cancelled"))
@@ -274,7 +274,7 @@ def test_scheduler_respects_disabled_flag_and_batch_size(ig_client_as, connectio
 
 
 def test_sync_status_reports_last_success_current_job_and_next_run(ig_client_as):
-    owner = ig_client_as("usr-priya", redis_url="redis://localhost:6379/0")
+    owner = ig_client_as("usr-mansi", redis_url="redis://localhost:6379/0")
     account = connect(owner)
     status = owner.get(api(f"/integrations/instagram/accounts/{account}/sync-status")).json()
     assert status["currentJob"]["trigger"] == "connect" and status["nextScheduledAt"] is None and status["lastSuccessAt"] is None
@@ -290,7 +290,7 @@ def test_sync_status_reports_last_success_current_job_and_next_run(ig_client_as)
 # ------------------------------------------------------------------------- incremental sync
 def test_backfill_continues_across_jobs_and_detects_deleted_media(ig_client_as, meta, connection):
     meta.media = [{"id": f"m{i}", "media_type": "IMAGE", "timestamp": f"2026-10-{10 - i:02d}T10:00:00+0000"} for i in range(1, 8)]
-    owner = ig_client_as("usr-priya", instagram_sync_max_media=2, instagram_backfill_batch_size=2)
+    owner = ig_client_as("usr-mansi", instagram_sync_max_media=2, instagram_backfill_batch_size=2)
     account = connect(owner)
 
     def run_once():
@@ -318,7 +318,7 @@ def test_backfill_continues_across_jobs_and_detects_deleted_media(ig_client_as, 
 
 def test_expired_paging_cursor_restarts_the_backfill_instead_of_failing(ig_client_as, meta, connection):
     meta.media = [{"id": f"m{i}", "media_type": "IMAGE"} for i in range(1, 8)]
-    owner = ig_client_as("usr-priya", instagram_sync_max_media=2, instagram_backfill_batch_size=2)
+    owner = ig_client_as("usr-mansi", instagram_sync_max_media=2, instagram_backfill_batch_size=2)
     account = connect(owner)
     run_job(owner.app, enqueue(owner, account)["job"]["id"])
     db_exec(connection, update(InstagramConnection).values(media_backfill_cursor="cEXPIRED"))
@@ -457,7 +457,7 @@ def test_empty_history_for_a_fresh_connection(owner):
 
 # ------------------------------------------------------------------------------ health
 def test_ready_reports_background_liveness(ig_client_as, connection):
-    owner = ig_client_as("usr-priya", redis_url="redis://localhost:6379/0")
+    owner = ig_client_as("usr-mansi", redis_url="redis://localhost:6379/0")
     assert owner.get("/ready").json()["checks"]["background"] == {"configured": True, "worker": "never", "scheduler": "never"}
     with owner.app.state.session_factory() as db:
         jobs.record_heartbeat(db, "worker", {"host": "test"})

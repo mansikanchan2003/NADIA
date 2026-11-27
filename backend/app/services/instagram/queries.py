@@ -15,14 +15,14 @@ from app.services.auth import AuthContext
 from app.services.common import utcnow
 
 from .connections import get_connection
-from .sync import ACCOUNT_TOTAL_METRICS, COMMENTS_SCOPE, INSIGHTS_SCOPE
+from .sync import ACCOUNT_TOTAL_METRICS, has_comments_scope, has_insights_scope
 
 
 def status(db: Session, settings: Settings, ctx: AuthContext) -> s.IntegrationStatusOut:
     count = db.scalar(select(func.count()).select_from(InstagramConnection).where(InstagramConnection.status != IgConnectionStatus.disconnected))
     return s.IntegrationStatusOut(
         enabled=settings.instagram_enabled, missing_config=settings.instagram_missing_config,
-        api_version=settings.instagram_graph_api_version, requested_scopes=settings.instagram_oauth_scopes,
+        api_version=settings.instagram_graph_api_version, requested_scopes=settings.instagram_requested_scopes,
         can_manage=ctx.can("accounts:manage"), connected_accounts=count or 0,
     )
 
@@ -35,7 +35,7 @@ def connection_out(c: InstagramConnection) -> s.InstagramConnectionOut:
         media_count=c.media_count, status=c.status.value, granted_scopes=scopes, connected_at=c.connected_at,
         token_expires_at=c.token_expires_at, last_synced_at=c.last_synced_at, last_sync_attempt_at=c.last_sync_attempt_at,
         last_sync_status=c.last_sync_status, last_error_code=c.last_error_code, last_error_message=c.last_error_message,
-        insights_available=INSIGHTS_SCOPE in scopes, comments_available=COMMENTS_SCOPE in scopes,
+        insights_available=has_insights_scope(scopes), comments_available=has_comments_scope(scopes),
     )
 
 
@@ -181,7 +181,7 @@ def account_history(db: Session, connection_id: str, *, days: int) -> s.AccountH
     first = db.scalar(select(func.min(InstagramAccountInsight.captured_at)).where(InstagramAccountInsight.connection_id == connection.id))
     return s.AccountHistoryOut(
         days=days, first_observation_at=first, series=series,
-        note="Built only from observations InstaBoard stored during syncs. Follower counts start on the first sync (Instagram "
+        note="Built only from observations SocialBoard stored during syncs. Follower counts start on the first sync (Instagram "
              "does not provide past follower counts through this API); daily reach covers what the API returned. Empty days are gaps, not zeros.",
     )
 

@@ -1,14 +1,15 @@
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
-import { Notice } from '@/components/ui/Misc';
 import { Modal } from '@/components/ui/Overlay';
 import { useQuery } from '@/hooks/useQuery';
+import { useT } from '@/i18n/I18nContext';
 import { cn } from '@/lib/format';
 import { accountDetailService } from '@/services/accountDetails';
 import type { InstagramAccount } from '@/types/domain';
 
-/** "Review Permissions": compares the sample account's granted scopes with what InstaBoard requests. */
+/** "Review permissions": compares the sample account's granted permissions with what SocialBoard asks for. */
 export function ReviewPermissionsModal({ account, onClose, onReconnect }: { account: InstagramAccount | null; onClose: () => void; onReconnect: () => void }) {
+  const t = useT();
   const catalog = useQuery('accounts:scopes', accountDetailService.scopeCatalog);
   const scopes = catalog.data ?? [];
   const missingMandatory = account ? scopes.filter((s) => s.mandatory && !account.scopes.includes(s.scope)) : [];
@@ -19,11 +20,11 @@ export function ReviewPermissionsModal({ account, onClose, onReconnect }: { acco
       onClose={onClose}
       size="md"
       icon="key"
-      title="Review permissions"
+      title={t('Review permissions')}
       subtitle={account ? `${account.displayName} (@${account.handle})` : undefined}
       footer={
         <>
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={onClose}>{t('Close')}</Button>
           <Button
             variant="primary"
             icon="sync_problem"
@@ -32,44 +33,39 @@ export function ReviewPermissionsModal({ account, onClose, onReconnect }: { acco
               onReconnect();
             }}
           >
-            Re-authorize account
+            {t('Reconnect')}
           </Button>
         </>
       }
     >
       {account && (
         <div className="space-y-3">
-          {account.statusNote && (
-            <Notice tone={account.status === 'expired' ? 'warning' : 'info'} title="Token status (sample)">
-              {account.statusNote}
-            </Notice>
-          )}
-          <ul className="space-y-2">
+          {account.statusNote && <p className={cn('text-body-sm font-medium', account.status === 'expired' ? 'text-error' : 'text-amber-300')}>{account.statusNote}</p>}
+          <ul className="divide-y divide-border-subtle">
             {scopes.map((s) => {
               const granted = account.scopes.includes(s.scope);
               return (
-                <li key={s.scope} className="flex items-start justify-between gap-3 p-3 rounded-lg border border-border-strong">
+                <li key={s.scope} className="flex items-start justify-between gap-3 py-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <code className="text-label-code font-label-code text-primary bg-primary-fixed/30 px-2 py-0.5 rounded font-bold">{s.scope}</code>
-                      {s.mandatory && <span className="text-label-code font-label-code uppercase tracking-wider text-text-secondary">Mandatory</span>}
+                      <code className="text-[0.75rem] text-primary font-semibold">{s.scope}</code>
+                      {s.mandatory && <span className="text-[0.6875rem] px-2 py-0.5 rounded-full bg-surface-card-subtle text-text-secondary">{t('Required')}</span>}
                     </div>
                     <p className="text-body-sm text-text-secondary mt-1">{s.detailDescription}</p>
                   </div>
-                  <span className={cn('inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap', granted ? 'text-[#065F46]' : 'text-error')}>
-                    <Icon name={granted ? 'check_circle' : 'cancel'} className="text-[16px]" />
-                    {granted ? 'Granted' : 'Not granted'}
+                  <span className={cn('inline-flex items-center gap-1 text-[0.75rem] font-semibold whitespace-nowrap', granted ? 'text-status-active' : 'text-error')}>
+                    <Icon name={granted ? 'check_circle' : 'cancel'} className="text-[1rem]" />
+                    {granted ? t('Given') : t('Missing')}
                   </span>
                 </li>
               );
             })}
           </ul>
-          <Notice tone="demo">
+          <p className="text-body-sm text-text-tertiary">
             {missingMandatory.length > 0
-              ? `${missingMandatory.length} mandatory scope${missingMandatory.length === 1 ? ' is' : 's are'} missing in this sample. `
-              : 'All mandatory scopes are granted in this sample. '}
-            Re-authorizing opens the connect walkthrough — Meta authorization itself isn’t available in this prototype.
-          </Notice>
+              ? t('Required permissions missing: {count}. Sample data.', { count: missingMandatory.length })
+              : t('All required permissions are given. Sample data.')}
+          </p>
         </div>
       )}
     </Modal>

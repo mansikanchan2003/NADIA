@@ -4,6 +4,8 @@ import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Misc';
 import { Modal } from '@/components/ui/Overlay';
 import { useToast } from '@/components/ui/Toast';
+import { msg, useT } from '@/i18n/I18nContext';
+import { modeText } from '@/lib/config';
 import { cn } from '@/lib/format';
 import type { ActivityActor, ActivityEntry } from '@/types/activity';
 import { categoryLabels, formatIst, KindPill, outcomeTextClass } from './activityUi';
@@ -11,13 +13,14 @@ import { categoryLabels, formatIst, KindPill, outcomeTextClass } from './activit
 function Meta({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="font-label-code text-label-code text-text-tertiary uppercase">{label}</div>
+      <div className="text-[0.75rem] text-text-tertiary">{label}</div>
       <div className="font-semibold text-text-primary break-words">{children}</div>
     </div>
   );
 }
 
 export function ActivityDetailModal({ entry, actor, onClose }: { entry: ActivityEntry | null; actor?: ActivityActor; onClose: () => void }) {
+  const t = useT();
   const toast = useToast();
   if (!entry) return null;
   const ts = formatIst(entry.timestamp);
@@ -26,9 +29,9 @@ export function ActivityDetailModal({ entry, actor, onClose }: { entry: Activity
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(json);
-      toast({ title: 'Payload copied', description: `${entry.id} JSON copied to your clipboard (demo record).` });
+      toast({ title: t('Copied'), description: t('The raw data was copied.') });
     } catch {
-      toast({ tone: 'warning', title: 'Copy unavailable', description: 'Your browser blocked clipboard access. Select the JSON and copy it manually.' });
+      toast({ tone: 'warning', title: t('Could not copy'), description: t('Your browser blocked copying. Select the text and copy it yourself.') });
     }
   };
 
@@ -42,14 +45,14 @@ export function ActivityDetailModal({ entry, actor, onClose }: { entry: Activity
       subtitle={<span className="font-label-code text-label-code text-text-tertiary">{entry.id}</span>}
       footer={
         <div className="flex items-center justify-between w-full gap-2 flex-wrap">
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={onClose}>{t('Close')}</Button>
           {entry.target.to ? (
             <LinkButton to={entry.target.to} variant="primary" iconRight="arrow_forward">
-              Open {entry.target.module ?? 'Related Module'}
+              {entry.target.module ? t('Open {name}', { name: entry.target.module }) : t('Open')}
             </LinkButton>
           ) : (
             <Button variant="primary" disabled iconRight="arrow_forward">
-              Open Related Module
+              {t('Open')}
             </Button>
           )}
         </div>
@@ -58,42 +61,42 @@ export function ActivityDetailModal({ entry, actor, onClose }: { entry: Activity
       <div className="space-y-4">
         <div className="flex items-center gap-2 flex-wrap">
           <KindPill entry={entry} />
-          <span className="text-body-sm text-text-tertiary">{categoryLabels[entry.category]}</span>
+          <span className="text-body-sm text-text-tertiary">{t(categoryLabels[entry.category])}</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-surface-canvas border border-border-strong rounded-lg text-body-sm font-body-sm">
-          <Meta label="Timestamp (IST)">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-surface-canvas rounded-lg text-body-sm">
+          <Meta label={t('When (IST)')}>
             {ts.date} • {ts.short}
           </Meta>
-          <Meta label="Response status">
+          <Meta label={t('Result')}>
             <span className={cn('flex items-center gap-1', outcomeTextClass[entry.outcome])}>
               <span className="w-1.5 h-1.5 rounded-full bg-current" /> {entry.responseStatus}
             </span>
           </Meta>
-          <Meta label="Actor / source identity">
+          <Meta label={t('Who')}>
             {actor ? (actor.kind === 'member' ? `${actor.name} (${actor.email})` : actor.name) : entry.actorId}
-            {actor?.role && <span className="block text-[11px] font-normal text-text-tertiary">{actor.role}</span>}
+            {actor?.role && <span className="block text-[0.6875rem] font-normal text-text-tertiary">{actor.role}</span>}
           </Meta>
-          <Meta label="Origin / user agent">
-            <span className="font-mono text-[11px] text-text-secondary font-normal">{entry.origin}</span>
+          <Meta label={t('Source')}>
+            <span className="font-mono text-[0.6875rem] text-text-secondary font-normal">{entry.origin}</span>
           </Meta>
         </div>
 
         <div>
-          <span className="font-label-sm text-label-sm font-bold text-text-primary block mb-1">Audit Narrative &amp; Reconciled Context</span>
-          <div className="p-3 bg-white border border-border-strong rounded-lg text-body-sm text-text-secondary">{entry.narrative}</div>
+          <span className="text-label-md font-semibold text-text-primary block mb-1">{t('Details')}</span>
+          <p className="text-body-sm text-text-secondary">{entry.narrative}</p>
         </div>
 
         {entry.diff && entry.diff.length > 0 && (
           <div>
-            <span className="font-label-sm text-label-sm font-bold text-text-primary block mb-1">Recorded Changes</span>
+            <span className="text-label-md font-semibold text-text-primary block mb-1">{t('Changes')}</span>
             <div className="border border-border-strong rounded-lg overflow-x-auto">
               <table className="w-full text-body-sm min-w-[420px]">
                 <thead>
-                  <tr className="bg-surface-canvas text-text-secondary font-label-code text-label-code uppercase">
-                    <th className="text-left py-2 px-3">Field</th>
-                    <th className="text-left py-2 px-3">Before</th>
-                    <th className="text-left py-2 px-3">After</th>
+                  <tr className="bg-surface-canvas text-text-secondary text-[0.75rem]">
+                    <th className="text-left py-2 px-3">{t('Field')}</th>
+                    <th className="text-left py-2 px-3">{t('Before')}</th>
+                    <th className="text-left py-2 px-3">{t('After')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle">
@@ -112,21 +115,21 @@ export function ActivityDetailModal({ entry, actor, onClose }: { entry: Activity
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <span className="font-label-sm text-label-sm font-bold text-text-primary">Raw Payload Snippet (JSON · demo record)</span>
+            <span className="text-label-md font-semibold text-text-primary">{t('Raw data (JSON)')}</span>
             <button
               type="button"
               onClick={copy}
-              className="text-primary hover:text-brand-primary-hover font-label-code text-label-code font-bold uppercase flex items-center gap-1"
+              className="text-primary hover:text-brand-primary-hover text-label-sm font-semibold flex items-center gap-1"
             >
-              <Icon name="content_copy" className="text-[13px]" /> Copy Raw
+              <Icon name="content_copy" className="text-[0.8125rem]" /> {t('Copy')}
             </button>
           </div>
-          <div className="bg-text-primary text-slate-200 p-3 rounded-lg font-mono text-[11px] overflow-x-auto custom-scrollbar border border-slate-700">
+          <div className="bg-slate-950 text-slate-200 p-3 rounded-lg font-mono text-[0.6875rem] overflow-x-auto custom-scrollbar border border-slate-700">
             <pre>{json}</pre>
           </div>
         </div>
 
-        <Notice tone="demo">Sample audit record. This prototype has no backend, so entries are not hashed, signed or stored server-side.</Notice>
+        <Notice tone="demo">{t(modeText(msg('Sample record. It is not signed or stored on a server.'), msg('Saved record. Entries are not signed yet.')))}</Notice>
       </div>
     </Modal>
   );

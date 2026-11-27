@@ -1,3 +1,4 @@
+import { msg } from '@/i18n/I18nContext';
 import type { AccountType } from '@/types/domain';
 
 export type ConnectStep = 1 | 2 | 3 | 4;
@@ -24,16 +25,17 @@ export const initialConnectState: ConnectFormState = {
   candidateId: null,
   includeOptionalScopes: true,
   scopesAcknowledged: false,
-  cadence: 'Every 6 hours',
-  backfill: 'Last 90 days',
+  cadence: msg('Every 6 hours'),
+  backfill: msg('Last 90 days'),
 };
 
-export const cadenceOptions = ['Every 6 hours', 'Every 12 hours', 'Daily at 04:00 IST'];
-export const backfillOptions = ['Last 30 days', 'Last 90 days', 'Last 12 months'];
+/** English option values; shown with t(). */
+export const cadenceOptions = [msg('Every 6 hours'), msg('Every 12 hours'), msg('Daily at 04:00 IST')];
+export const backfillOptions = [msg('Last 30 days'), msg('Last 90 days'), msg('Last 12 months')];
 
 export const connectSteps: Array<{ step: ConnectStep; label: string }> = [
-  { step: 1, label: 'Requirements' },
-  { step: 2, label: 'Meta Authorization' },
-  { step: 3, label: 'Scopes & Permissions' },
-  { step: 4, label: 'Confirmation' },
+  { step: 1, label: msg('Check') },
+  { step: 2, label: msg('Log in') },
+  { step: 3, label: msg('Permissions') },
+  { step: 4, label: msg('Confirm') },
 ];

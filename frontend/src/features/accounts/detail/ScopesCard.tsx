@@ -1,63 +1,59 @@
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
+import { msg, useT } from '@/i18n/I18nContext';
 import { cn } from '@/lib/format';
 import type { AccountTelemetry, ScopeDefinition, ScopeGrantStatus } from '@/types/accounts';
 
 const grantMeta: Record<ScopeGrantStatus, { label: string; icon: string; cls: string }> = {
-  approved: { label: 'Approved', icon: 'check', cls: 'text-[#065F46] bg-status-active-subtle border-[#A7F3D0]' },
-  missing: { label: 'Not granted', icon: 'close', cls: 'text-[#92400E] bg-status-paused-subtle border-[#FDE68A]' },
-  revoked: { label: 'Revoked', icon: 'block', cls: 'text-on-error-container bg-error-container/60 border-error/20' },
-  not_requested: { label: 'Not requested', icon: 'remove', cls: 'text-text-secondary bg-surface-card-subtle border-border-strong' },
+  approved: { label: msg('Given'), icon: 'check', cls: 'text-status-active bg-status-active-subtle' },
+  missing: { label: msg('Missing'), icon: 'close', cls: 'text-status-paused bg-status-paused-subtle' },
+  revoked: { label: msg('Taken back'), icon: 'block', cls: 'text-on-error-container bg-error-container/60' },
+  not_requested: { label: msg('Not asked'), icon: 'remove', cls: 'text-text-secondary bg-surface-card-subtle' },
 };
 
 const footerTone = {
-  active: { box: 'bg-status-completed-subtle border-[#BAE6FD]', icon: 'verified', iconCls: 'text-status-completed', title: 'text-[#0369A1]', body: 'text-[#0284C7]', btn: 'border-[#BAE6FD] text-[#0369A1]' },
-  warning: { box: 'bg-status-paused-subtle border-[#FDE68A]', icon: 'lock_clock', iconCls: 'text-status-paused', title: 'text-[#92400E]', body: 'text-[#92400E]', btn: 'border-[#FDE68A] text-[#92400E]' },
-  error: { box: 'bg-error-container/40 border-error/20', icon: 'gpp_bad', iconCls: 'text-error', title: 'text-on-error-container', body: 'text-on-error-container', btn: 'border-error/20 text-error' },
+  active: { icon: 'verified', iconCls: 'text-status-completed' },
+  warning: { icon: 'lock_clock', iconCls: 'text-status-paused' },
+  error: { icon: 'gpp_bad', iconCls: 'text-error' },
 } as const;
 
-/** "Granted Permissions & OAuth Scopes" card with the token-health footer. */
+/** Permissions given to SocialBoard, plus the login health line. */
 export function ScopesCard({ telemetry, catalog, handle }: { telemetry: AccountTelemetry; catalog: ScopeDefinition[]; handle: string }) {
+  const t = useT();
   const toast = useToast();
   const tone = footerTone[telemetry.tokenFooter.tone];
   const describe = (scope: string) => catalog.find((c) => c.scope === scope)?.detailDescription ?? '';
 
   return (
-    <section className="bg-surface-card border border-border-strong rounded-xl p-4 sm:p-6 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]" aria-labelledby="scopes-title">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-        <div>
-          <h2 id="scopes-title" className="font-headline-sm text-headline-sm text-text-primary font-bold">
-            Granted Permissions &amp; OAuth Scopes
-          </h2>
-          <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">Sample authorizations as they would be granted via Meta Business Login for Graph API v19.0.</p>
-        </div>
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-ai-subtle border border-ai-border text-ai-accent font-label-sm text-label-sm font-semibold self-start sm:self-auto">
-          <Icon name="security" className="text-[14px]" />
-          OAuth 2.0 PKCE (planned)
-        </span>
+    <section className="bg-surface-card border border-border-strong rounded-xl p-5 shadow-card" aria-labelledby="scopes-title">
+      <div className="mb-4">
+        <h2 id="scopes-title" className="font-heading text-[1.0625rem] font-semibold text-text-primary">
+          {t('Permissions')}
+        </h2>
+        <p className="text-body-sm text-text-secondary mt-0.5">{t('What SocialBoard is allowed to read. Sample data.')}</p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <ul className="divide-y divide-border-subtle">
         {telemetry.scopes.map((g) => {
           const m = grantMeta[g.status];
           return (
-            <div key={g.scope} className="p-3.5 rounded-lg border border-border-strong bg-surface-canvas flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="font-label-code text-label-code font-mono text-text-primary font-bold break-all">{g.scope}</span>
-                <span className={cn('inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap', m.cls)}>
-                  <Icon name={m.icon} className="text-[12px]" /> {m.label}
-                </span>
+            <li key={g.scope} className="py-2.5 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <code className="text-[0.75rem] text-text-primary font-semibold break-all">{g.scope}</code>
+                <p className="text-[0.75rem] text-text-secondary">{describe(g.scope)}</p>
               </div>
-              <p className="text-[12px] text-text-secondary">{describe(g.scope)}</p>
-            </div>
+              <span className={cn('inline-flex items-center gap-1 text-[0.6875rem] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap', m.cls)}>
+                <Icon name={m.icon} className="text-[0.75rem]" /> {t(m.label)}
+              </span>
+            </li>
           );
         })}
-      </div>
-      <div className={cn('mt-4 p-3.5 border rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3', tone.box)}>
+      </ul>
+      <div className="mt-4 pt-4 border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Icon name={tone.icon} className={cn('text-[22px]', tone.iconCls)} />
+          <Icon name={tone.icon} className={cn('text-[1.375rem]', tone.iconCls)} />
           <div>
-            <p className={cn('font-label-md text-label-md font-semibold', tone.title)}>{telemetry.tokenFooter.title}</p>
-            <p className={cn('text-[12px]', tone.body)}>{telemetry.tokenFooter.body}</p>
+            <p className="text-label-md font-semibold text-text-primary">{telemetry.tokenFooter.title}</p>
+            <p className="text-[0.75rem] text-text-secondary">{telemetry.tokenFooter.body}</p>
           </div>
         </div>
         <button
@@ -65,13 +61,13 @@ export function ScopesCard({ telemetry, catalog, handle }: { telemetry: AccountT
           onClick={() =>
             toast({
               tone: 'demo',
-              title: 'Token health check unavailable',
-              description: `No token exists for @${handle} in this prototype. Status shown: ${telemetry.token.label.toLowerCase()} (sample).`,
+              title: t('Login check not available'),
+              description: t('@{handle} is a sample account. There is no real login to check.', { handle }),
             })
           }
-          className={cn('px-3 py-1.5 bg-white border font-label-sm text-label-sm font-semibold rounded hover:bg-surface-canvas transition-colors whitespace-nowrap shadow-xs', tone.btn)}
+          className="px-3 py-1.5 bg-surface-card border border-border-strong text-label-sm font-semibold rounded-lg hover:bg-surface-canvas transition-colors whitespace-nowrap text-text-secondary"
         >
-          Verify Token Health
+          {t('Check login')}
         </button>
       </div>
     </section>

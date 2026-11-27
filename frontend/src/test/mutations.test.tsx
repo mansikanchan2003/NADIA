@@ -108,12 +108,12 @@ describe('LeadDrawer notes (UI)', () => {
     const router = createMemoryRouter(withProviders(routes), { initialEntries: ['/leads?lead=lead-mohd-arif'] });
     render(<RouterProvider router={router} />);
     const dialog = await screen.findByRole('dialog', {}, { timeout: 15000 });
-    const notes = await within(dialog).findByLabelText('Internal Outreach Notes');
+    const notes = await within(dialog).findByLabelText('Notes');
     fireEvent.change(notes, { target: { value: 'Shared document checklist on WhatsApp' } });
-    const save = within(dialog).getByRole('button', { name: /Save & Close/ });
+    const save = within(dialog).getByRole('button', { name: /Save and close/ });
     fireEvent.click(save);
     fireEvent.click(save);
-    expect(await screen.findByText('Outreach notes saved')).toBeInTheDocument();
+    expect(await screen.findByText('Notes saved')).toBeInTheDocument();
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith('lead-mohd-arif', { notes: 'Shared document checklist on WhatsApp' });
     spy.mockRestore();

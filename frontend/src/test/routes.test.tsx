@@ -43,9 +43,9 @@ describe('routes', () => {
 
   it('redirects / to the dashboard', async () => {
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: 'Eko India Campaign Overview' }, { timeout: 25000 })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe('Dashboard - Eko InstaBoard')); // title is set by an effect right after the heading renders
-    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Hi Mansi/ }, { timeout: 25000 })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe('Dashboard - Eko SocialBoard')); // title is set by an effect right after the heading renders
+    expect(screen.getByRole('navigation', { name: 'Main menu' })).toBeInTheDocument();
   });
 
   it.each(ROUTES)('renders %s', async (path) => {

@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useMutation } from '@/hooks/useMutation';
 import { useQuery } from '@/hooks/useQuery';
+import { useT } from '@/i18n/I18nContext';
 import { NotFoundError } from '@/lib/api/source';
 import { accountService } from '@/services/accounts';
 import { audienceService } from '@/services/audience';
@@ -32,20 +33,21 @@ type DetailTab = 'overview' | 'content' | 'audience' | 'comments' | 'leads' | 'a
 const TABS: DetailTab[] = ['overview', 'content', 'audience', 'comments', 'leads', 'ai'];
 
 export default function CampaignDetailPage() {
+  const t = useT();
   const { campaignId = '' } = useParams();
   const campaignQ = useQuery(`campaigns:detail:${campaignId}`, () => campaignService.get(campaignId));
-  useDocumentTitle(campaignQ.data?.name ?? 'Campaign');
+  useDocumentTitle(campaignQ.data?.name ?? t('Campaign'));
 
-  if (campaignQ.status === 'loading') return <PageSkeleton kpis={8} />;
+  if (campaignQ.status === 'loading') return <PageSkeleton kpis={4} />;
   if (campaignQ.status === 'empty' || (campaignQ.status === 'success' && !campaignQ.data)) {
     return (
       <EmptyState
         icon="campaign"
-        title="No campaign data"
-        description="There is nothing to show for this campaign yet."
+        title={t('Nothing here yet')}
+        description={t('This campaign has nothing to show yet.')}
         action={
           <LinkButton to="/campaigns" icon="arrow_back">
-            Back to Campaigns
+            {t('Back to campaigns')}
           </LinkButton>
         }
       />
@@ -56,11 +58,11 @@ export default function CampaignDetailPage() {
       return (
         <EmptyState
           icon="search_off"
-          title="Campaign not found"
-          description={`There is no campaign with the id "${campaignId}" in this workspace. It may have been removed, or the link is incorrect.`}
+          title={t('Campaign not found')}
+          description={t('It may have been removed, or the link is wrong.')}
           action={
             <LinkButton to="/campaigns" variant="primary" icon="arrow_back">
-              Back to Campaigns
+              {t('Back to campaigns')}
             </LinkButton>
           }
         />
@@ -72,6 +74,7 @@ export default function CampaignDetailPage() {
 }
 
 function CampaignDetail({ campaign }: { campaign: Campaign }) {
+  const t = useT();
   const id = campaign.id;
   const navigate = useNavigate();
   const toast = useToast();
@@ -95,10 +98,10 @@ function CampaignDetail({ campaign }: { campaign: Campaign }) {
   const accountLevelNote = id !== 'sbi-csp-october';
   const account = accountsQ.data?.find((a) => a.id === campaign.accountId);
 
-  const setTab = (t: DetailTab) => {
+  const setTab = (value: DetailTab) => {
     const next = new URLSearchParams(params);
-    if (t === 'overview') next.delete('tab');
-    else next.set('tab', t);
+    if (value === 'overview') next.delete('tab');
+    else next.set('tab', value);
     setParams(next, { replace: true });
   };
 
@@ -109,8 +112,8 @@ function CampaignDetail({ campaign }: { campaign: Campaign }) {
     }
     toast({
       tone: 'info',
-      title: 'No saved report for this campaign yet',
-      description: 'Opening Reports — the demo dataset only includes a generated report for the SBI CSP campaigns.',
+      title: t('No report for this campaign yet'),
+      description: t('Opening Reports. The sample data only has a report for the SBI CSP campaigns.'),
     });
     navigate('/reports');
   };
@@ -118,22 +121,23 @@ function CampaignDetail({ campaign }: { campaign: Campaign }) {
   const onNewContent = () => {
     toast({
       tone: 'demo',
-      title: 'Publishing is not available in this prototype',
-      description: 'Creating ads or posts needs the Instagram backend. Opening the Content Library instead.',
+      title: t('Posting is not available yet'),
+      description: t('Opening your posts instead.'),
     });
     navigate('/content');
   };
 
   const onSchedule = async () => {
     if (!campaign.startDate || !campaign.endDate) {
-      toast({ tone: 'info', title: 'Add dates first', description: 'Set a start and end date, then schedule the campaign.' });
+      toast({ tone: 'info', title: t('Add dates first'), description: t('Set a start and end date, then schedule it.') });
       setEditing(true);
       return;
     }
     const ok = await schedule.mutate();
-    if (ok) toast({ tone: 'demo', title: `"${campaign.name}" scheduled`, description: 'Status changed in InstaBoard only; nothing is changed on Instagram.' });
+    if (ok) toast({ tone: 'demo', title: t('"{name}" scheduled', { name: campaign.name }), description: t('Changed in SocialBoard only, not on Instagram.') });
   };
 
+  const tabLabel = { overview: t('Overview'), content: t('Posts'), audience: t('Audience'), comments: t('Comments'), leads: t('Leads'), ai: t('AI summary') }[tab];
   const contentCount = contentQ.status === 'success' ? contentQ.data?.length : undefined;
 
   const contentList = <CampaignContentList campaign={campaign} query={contentQ} />;
@@ -155,34 +159,31 @@ function CampaignDetail({ campaign }: { campaign: Campaign }) {
       />
 
       <Tabs<DetailTab>
-        ariaLabel="Campaign sections"
-        className="mt-2 gap-4 md:gap-8"
+        ariaLabel={t('Campaign sections')}
+        className="mt-4 gap-4 md:gap-6"
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'overview', label: 'Overview' },
-          { value: 'content', label: 'Content', count: contentCount },
-          { value: 'audience', label: 'Audience' },
-          { value: 'comments', label: 'Comments' },
-          { value: 'leads', label: 'Leads' },
-          { value: 'ai', label: 'AI Insights', icon: 'auto_awesome', iconClassName: 'text-ai-accent' },
+          { value: 'overview', label: t('Overview') },
+          { value: 'content', label: t('Posts'), count: contentCount },
+          { value: 'audience', label: t('Audience') },
+          { value: 'comments', label: t('Comments') },
+          { value: 'leads', label: t('Leads') },
+          { value: 'ai', label: t('AI summary'), icon: 'auto_awesome', iconClassName: 'text-ai-accent' },
         ]}
       />
 
-      <div className="mt-4" role="tabpanel" aria-label={tab}>
+      <div className="mt-5" role="tabpanel" aria-label={tabLabel}>
         {tab === 'overview' &&
           (hasMetrics ? (
             <div className="space-y-6">
               <CampaignKpiGrid metrics={campaign.metrics!} baseline={campaign.baseline} />
               <PerformanceAnalytics campaign={campaign} progression={extras?.progression} />
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <div className="lg:col-span-7 flex flex-col gap-6 min-w-0">
-                  {contentList}
-                  {comments}
-                </div>
+                {/* Overview keeps the essentials; audience and comments have their own tabs. */}
+                <div className="lg:col-span-7 flex flex-col gap-6 min-w-0">{contentList}</div>
                 <div className="lg:col-span-5 flex flex-col gap-6 min-w-0">
                   {analysis}
-                  {audience}
                   {leadsSnapshot}
                 </div>
               </div>

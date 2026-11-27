@@ -1,8 +1,10 @@
+import { msg } from '@/i18n/I18nContext';
 import type { AccountStatus, AccountType, DataAvailability, InstagramAccount } from '@/types/domain';
 
+/** English labels below are translated with t() where they are shown. */
 export const accountTypeLabel: Record<AccountType, string> = {
-  business: 'Instagram Business Account',
-  creator: 'Instagram Creator Account',
+  business: msg('Business account'),
+  creator: msg('Creator account'),
 };
 
 export type DataLevel = 'full' | 'partial' | 'none';
@@ -16,28 +18,28 @@ export function dataLevelOf(account: InstagramAccount): DataLevel {
 }
 
 export const dataLevelLabel: Record<DataLevel, string> = {
-  full: '100% Full Telemetry',
-  partial: 'Partial Insights',
-  none: 'No Data (Expired)',
+  full: msg('All data'),
+  partial: msg('Some data'),
+  none: msg('No data'),
 };
 
 export const statusFilterLabel: Record<AccountStatus, string> = {
-  connected: 'Connected',
-  syncing: 'Syncing',
-  action_required: 'Action Required',
-  expired: 'Expired',
+  connected: msg('Connected'),
+  syncing: msg('Syncing'),
+  action_required: msg('Needs attention'),
+  expired: msg('Expired'),
 };
 
 export const availabilityCategories = [
-  { key: 'media', label: 'Media Telemetry' },
-  { key: 'audience', label: 'Audience Insights' },
-  { key: 'comments', label: 'Comments & NLP' },
-  { key: 'stories', label: 'Story Insights' },
+  { key: 'media', label: msg('Posts') },
+  { key: 'audience', label: msg('Audience') },
+  { key: 'comments', label: msg('Comments') },
+  { key: 'stories', label: msg('Stories') },
 ] as const;
 
 export const availabilityIcon: Record<DataAvailability, { icon: string; cls: string; valueCls: string }> = {
   available: { icon: 'check_circle', cls: 'text-status-active', valueCls: 'text-text-primary' },
-  partial: { icon: 'info', cls: 'text-status-paused', valueCls: 'text-amber-800' },
+  partial: { icon: 'info', cls: 'text-status-paused', valueCls: 'text-amber-300' },
   inactive: { icon: 'remove_circle_outline', cls: 'text-text-tertiary', valueCls: 'text-text-secondary' },
   unavailable: { icon: 'cancel', cls: 'text-error', valueCls: 'text-text-secondary' },
 };

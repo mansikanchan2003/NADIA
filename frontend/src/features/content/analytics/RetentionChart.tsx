@@ -1,10 +1,11 @@
-import { useId } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { chartTooltipStyle } from '@/components/charts/chartTheme';
+import { useT } from '@/i18n/I18nContext';
 import type { WatchAnalytics } from '@/types/content';
 
-/** Viewer retention curve (amber area) vs fintech benchmark (dashed), with the drop zone and hook/final markers. */
+/** Share of viewers still watching (gold area) vs the typical curve (dashed), with the drop zone and hook/end markers. */
 export function RetentionChart({ watch, durationSec }: { watch: WatchAnalytics; durationSec: number }) {
-  const gradientId = useId().replace(/:/g, '');
+  const t = useT();
   const points = watch.retention;
   const final = points[points.length - 1];
   const hook = watch.hookSecond !== undefined ? points.find((p) => p.second === watch.hookSecond) : undefined;
@@ -16,13 +17,7 @@ export function RetentionChart({ watch, durationSec }: { watch: WatchAnalytics; 
     <div className="w-full h-56">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={points} margin={{ top: 22, right: 16, left: -8, bottom: 0 }}>
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#f5a623" stopOpacity={0.32} />
-              <stop offset="100%" stopColor="#f5a623" stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid vertical={false} stroke="#E2E8F0" strokeDasharray="3 3" />
+          <CartesianGrid vertical={false} stroke="var(--chart-track)" strokeDasharray="3 3" />
           <XAxis
             dataKey="second"
             type="number"
@@ -30,56 +25,57 @@ export function RetentionChart({ watch, durationSec }: { watch: WatchAnalytics; 
             ticks={ticks}
             tickFormatter={(s: number) => `${s}s`}
             tickLine={false}
-            axisLine={{ stroke: '#CBD5E1' }}
-            tick={{ fill: '#64748B', fontSize: 10 }}
+            axisLine={{ stroke: 'var(--app-border-strong)' }}
+            tick={{ fill: 'var(--app-muted)', fontSize: 10 }}
           />
-          <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v: number) => `${v}%`} tickLine={false} axisLine={false} tick={{ fill: '#94A3B8', fontSize: 10 }} width={44} />
+          <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v: number) => `${v}%`} tickLine={false} axisLine={false} tick={{ fill: 'var(--app-muted)', fontSize: 10 }} width={44} />
           {watch.dropZone && (
             <ReferenceArea
               x1={watch.dropZone.start}
               x2={watch.dropZone.end}
-              fill="#ef4444"
+              fill="var(--chart-critical)"
               fillOpacity={0.08}
-              stroke="#FCA5A5"
+              stroke="var(--chart-critical)"
               strokeDasharray="2 2"
-              label={{ value: watch.dropZone.label, position: 'insideTop', fill: '#B91C1C', fontSize: 9, fontWeight: 700 }}
+              label={{ value: watch.dropZone.label, position: 'insideTop', fill: 'var(--app-danger)', fontSize: 9, fontWeight: 700 }}
             />
           )}
           <Tooltip
-            cursor={{ stroke: '#CBD5E1', strokeDasharray: '3 3' }}
-            contentStyle={{ borderRadius: 6, border: '1px solid #CBD5E1', boxShadow: '0 4px 16px -2px rgba(15,23,42,0.08)', fontSize: 12 }}
-            labelFormatter={(s: number) => `At ${s}s`}
-            formatter={(value: number, name: string) => [`${value}%`, name === 'retention' ? 'Audience retention' : 'Fintech benchmark']}
+            cursor={{ stroke: 'var(--app-border-strong)', strokeDasharray: '3 3' }}
+            contentStyle={chartTooltipStyle}
+            labelFormatter={(s: number) => t('At {second}s', { second: s })}
+            formatter={(value: number, name: string) => [`${value}%`, name === 'retention' ? t('Still watching') : t('Typical')]}
           />
-          <Line type="monotone" dataKey="benchmark" stroke="#CBD5E1" strokeWidth={2} strokeDasharray="4 4" dot={false} activeDot={{ r: 3 }} />
+          <Line type="monotone" dataKey="benchmark" stroke="var(--chart-muted)" strokeWidth={2} strokeDasharray="4 4" dot={false} activeDot={{ r: 3 }} />
           <Area
             type="monotone"
             dataKey="retention"
-            stroke="#f5a623"
+            stroke="var(--eko-gold)"
             strokeWidth={3}
-            fill={`url(#${gradientId})`}
-            dot={{ r: 3.5, fill: '#fff', stroke: '#f5a623', strokeWidth: 2 }}
-            activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
+            fill="var(--eko-gold)"
+            fillOpacity={0.12}
+            dot={{ r: 3.5, fill: 'var(--app-surface)', stroke: 'var(--eko-gold)', strokeWidth: 2 }}
+            activeDot={{ r: 5, stroke: 'var(--app-surface)', strokeWidth: 2 }}
           />
           {hook && (
             <ReferenceDot
               x={hook.second}
               y={hook.retention}
               r={5}
-              fill="#10B981"
-              stroke="#fff"
+              fill="var(--chart-good)"
+              stroke="var(--app-surface)"
               strokeWidth={2}
-              label={{ value: `${hook.retention}% Hook`, position: 'top', fill: '#065F46', fontSize: 10, fontWeight: 700 }}
+              label={{ value: t('{pct}% hook', { pct: hook.retention }), position: 'top', fill: 'var(--app-success)', fontSize: 10, fontWeight: 700 }}
             />
           )}
           <ReferenceDot
             x={final.second}
             y={final.retention}
             r={5}
-            fill="#0284C7"
-            stroke="#fff"
+            fill="var(--chart-accent)"
+            stroke="var(--app-surface)"
             strokeWidth={2}
-            label={{ value: `${final.retention}% Final`, position: 'insideTopRight', fill: '#0369A1', fontSize: 10, fontWeight: 700, dy: -18 }}
+            label={{ value: t('{pct}% at the end', { pct: final.retention }), position: 'insideTopRight', fill: 'var(--app-link)', fontSize: 10, fontWeight: 700, dy: -18 }}
           />
         </ComposedChart>
       </ResponsiveContainer>

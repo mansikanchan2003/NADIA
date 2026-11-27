@@ -1,6 +1,6 @@
-# InstaBoard backend (Phases 2–7)
+# SocialBoard backend (Phases 2–7)
 
-FastAPI + PostgreSQL backend for the existing InstaBoard frontend.
+FastAPI + PostgreSQL backend for the existing SocialBoard frontend.
 
 - It serves the frontend's **demonstration dataset**, imported into PostgreSQL. Every seeded row has `is_demo = true`; none of it is live Instagram data.
 - **Authentication and workspace isolation** (Phase 4): email + password sign-in, server-side sessions in an HttpOnly cookie, CSRF protection, Owner/Admin/Editor/Viewer roles, and every tenant row scoped to a workspace. See [Authentication & authorization](#authentication--authorization-phase-4).
@@ -61,7 +61,7 @@ cp .env.example .env                                          # then set a local
 Database (choose one):
 
 ```bash
-.venv/Scripts/python -m scripts.local_postgres init      # first time: creates cluster + instaboard + instaboard_test
+.venv/Scripts/python -m scripts.local_postgres init      # first time: creates cluster + socialboard + socialboard_test
 .venv/Scripts/python -m scripts.local_postgres start     # later sessions (also: status | stop | create-dbs)
 # or, from the repo root:  docker compose --env-file backend/.env up -d db
 ```
@@ -78,10 +78,10 @@ Create the first sign-in account (the workspace Owner). There is no public sign-
 
 ```bash
 .venv/Scripts/python -m scripts.create_owner --email you@example.com          # prompts for the password (not echoed)
-# options: --name "Display Name"  --workspace ws-eko-india  --member usr-priya  --platform-admin
+# options: --name "Display Name"  --workspace ws-eko-india  --member usr-mansi  --platform-admin
 ```
 
-The password is read with `getpass` (or from the `INSTABOARD_OWNER_PASSWORD` environment variable for scripted setups), checked against the password policy, and stored only as an Argon2id hash.
+The password is read with `getpass` (or from the `SOCIALBOARD_OWNER_PASSWORD` environment variable for scripted setups), checked against the password policy, and stored only as an Argon2id hash.
 
 Run:
 
@@ -99,7 +99,7 @@ Run:
 | Variable | Purpose |
 | --- | --- |
 | `APP_ENV` | `development` \| `test` \| `production` |
-| `DATABASE_URL` | **Required.** `postgresql+psycopg://user:password@host:port/instaboard`. There is no built-in default. |
+| `DATABASE_URL` | **Required.** `postgresql+psycopg://user:password@host:port/socialboard`. There is no built-in default. |
 | `TEST_DATABASE_URL` | Database the test suite migrates and wipes. Use a separate database. |
 | `CORS_ORIGINS` | Comma-separated browser origins, e.g. `http://localhost:5173`. `*` is rejected because credentials are enabled. |
 | `ENABLE_DOCS` | Exposes `/docs` and `/openapi.json`. |
@@ -169,7 +169,7 @@ The frontend `src/services/*.ts` modules call these paths (prefix `/api/v1`) whe
 | `accountService.requestSync / disconnect` | `POST /accounts/{id}/sync`, `DELETE /accounts/{id}` | **501 `not_available`** (needs Meta integration) |
 | `accountDetailService.*` | `GET /accounts/summary`, `/meta/scopes`, `/accounts/{id}/telemetry`, `/accounts/sync-logs`, `/accounts/{id}/sync-logs` (`?limit&offset`), `/accounts/connect/reference` | summary/policy docs, `ScopeDefinition[]`, `AccountTelemetry`, `SyncLogEntry[]` (newest first) |
 | `campaignService.list / get / detail` | `GET /campaigns` (`?status&objective&accountId&q`), `GET /campaigns/{id}`, `GET /campaigns/{id}/detail` | `Campaign[]`, `Campaign`, `CampaignDetailExtras \| null` |
-| `campaignService.create / update / setStatus` | `POST /campaigns`, `PATCH /campaigns/{id}` | `Campaign` (saved in InstaBoard only — never published) |
+| `campaignService.create / update / setStatus` | `POST /campaigns`, `PATCH /campaigns/{id}` | `Campaign` (saved in SocialBoard only — never published) |
 | `contentService.list / listByCampaign / get` | `GET /content` (`?campaignId&type&q`), `GET /campaigns/{id}/content`, `GET /content/{id}` | `ContentItem[]`, `ContentItem` |
 | `contentAnalyticsService.get` | `GET /content/{id}/analytics` | `ContentAnalytics \| null` |
 | `leadService.list / listByCampaign / summary / campaignFunnel` | `GET /leads` (`?status&campaignId&q`), `GET /campaigns/{id}/leads`, `GET /leads/summary`, `GET /campaigns/{id}/leads/funnel` | `Lead[]`, `LeadPipelineSummary`, `{funnel, channels} \| null` |
@@ -257,7 +257,7 @@ Replying to comments or DMs is not implemented anywhere.
 
 ### Sessions
 
-- **Server-side sessions.** `POST /auth/login` creates a row in `auth_sessions` and sets an **HttpOnly** cookie (`instaboard_session`, `SameSite=Lax`, `Secure` in production) containing a random 256-bit token. Only the token's SHA-256 digest is stored, so a database leak does not reveal usable sessions.
+- **Server-side sessions.** `POST /auth/login` creates a row in `auth_sessions` and sets an **HttpOnly** cookie (`socialboard_session`, `SameSite=Lax`, `Secure` in production) containing a random 256-bit token. Only the token's SHA-256 digest is stored, so a database leak does not reveal usable sessions.
 - **Why this design rather than JWTs:** sessions can be revoked immediately (logout, password change, member removal, "sign out other sessions"), nothing sensitive is readable by JavaScript, and there is a single same-site web client.
 - **Expiry:** a sliding idle timeout (`SESSION_IDLE_MINUTES`) is renewed on use, at most once a minute, up to an absolute cap (`SESSION_MAX_AGE_HOURS`). Expired and revoked sessions get `401` (`session_expired` / `not_authenticated`) and the cookie is cleared.
 - **CSRF:** every unsafe request (POST, PUT, PATCH, DELETE) must send `X-CSRF-Token`, an HMAC of the session derived with `SECRET_KEY` and returned by login and `/auth/me`. The frontend keeps it in memory only. The `Origin` header is also checked against `CORS_ORIGINS`. Failures return `403 csrf_failed`.
@@ -342,9 +342,43 @@ No one can change their own role, grant Owner, or remove the Owner. The "Member"
 
 ## Instagram integration (Phase 5)
 
-InstaBoard connects **Instagram professional (Business or Creator) accounts** through Meta's official **Instagram API with Instagram Login** (Business Login for Instagram), then reads profile, media, insights and, optionally, comments. All of it is read-only: there is no publishing, no direct messages, no replies and no Ads API.
+SocialBoard connects **Instagram professional (Business or Creator) accounts** through Meta's official Instagram API, then reads profile, media, insights and, optionally, comments. All of it is read-only: there is no publishing, no direct messages, no replies and no Ads API.
 
-### Verified against Meta's documentation
+Two Meta login setups are supported. `INSTAGRAM_CONFIG_ID` picks one:
+
+- **Unified login** (`INSTAGRAM_CONFIG_ID` set). Since late 2026 Meta only offers this setup to new apps. The dashboard shows "API setup with Instagram login is not available for newer apps".
+- **Instagram login** (legacy, `INSTAGRAM_CONFIG_ID` empty). Only older apps still have it. The sections after this one describe it.
+
+### Unified login (new Meta apps)
+
+Checked against developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login on 2026-11-27.
+
+| Step | Endpoint |
+| --- | --- |
+| Login dialog (Facebook Login for Business) | `https://www.facebook.com/dialog/oauth` with `client_id` (the **Meta** app ID), `config_id`, `redirect_uri`, `response_type=code` and `state`. There is no `scope` parameter: permissions come from the dashboard configuration. On this screen the client can sign in with Facebook or Instagram, then picks a business portfolio and one or more Instagram accounts. |
+| Code → token | `GET https://graph.facebook.com/{version}/oauth/access_token`, called server-side. It returns a **Business Integration System User token**. There is no short-to-long-lived exchange. The configuration sets the expiry, which can be "never". |
+| Scopes and expiry | `GET https://graph.facebook.com/{version}/debug_token`, authenticated with the app access token. `expires_at: 0` means the token does not expire. |
+| Which accounts | `GET https://graph.facebook.com/{version}/me/assigned_instagram_accounts`. Each selected account becomes its own connection, and each stores an encrypted copy of the same token. (`/me` returns the system user, not the Instagram account.) |
+| Reads | The same media, insights and comments calls, sent to `graph.facebook.com/{version}/{ig-id}/…`. The profile comes from `/{ig-id}`. |
+
+- **Permissions:** the Unified names are `instagram_basic` (required), `instagram_manage_insights` and `instagram_manage_comments`. Meta's default configuration also includes `instagram_manage_messages` and `ads_read`, which SocialBoard does not use.
+- **No refresh:** these tokens have no refresh endpoint in this flow. When a configured expiry passes, the account shows "needs reauth" and must be connected again.
+- **Facebook deauthorize and data-deletion callbacks:** these identify the Facebook user, not the Instagram account, so they may not match a Unified connection. Disconnecting in SocialBoard still deletes everything.
+
+**Dashboard setup (one time, by an app admin):**
+
+1. **App settings → Basic:** the app must belong to a **business portfolio**. Copy the **App ID** and **App secret** into `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`.
+2. **Use cases → Manage messaging & content on Instagram → Customize → API setup with Unified login → Create new configuration.**
+   - In **Edit permissions**, keep `instagram_basic` and add `instagram_manage_insights` (and `instagram_manage_comments` if you want comments).
+   - Choose the system-user token and the longest expiry offered, then click **Use this configuration**.
+   - Copy the configuration ID into `INSTAGRAM_CONFIG_ID`.
+3. **Redirect URL:** set it to `https://<api-host>/api/v1/integrations/instagram/callback`, exactly matching `INSTAGRAM_REDIRECT_URI`. Meta requires https; for local testing, use an https tunnel to port 8100.
+4. **Testers (Development mode / Standard Access):** go to **Generate access tokens** and add the Instagram account as an **Instagram Tester**. Accept the invite on instagram.com under **Settings → Website permissions → Apps and websites → Tester invites**. Meta test users are not supported, so use a real professional account.
+5. Set `INSTAGRAM_GRAPH_API_VERSION` and `INSTAGRAM_TOKEN_ENCRYPTION_KEY`, then restart the API and the worker.
+
+App Review (Advanced Access, Live mode) is only needed to connect accounts whose owners have no role on the app.
+
+### Instagram login (legacy) — verified against Meta's documentation
 
 These were checked on developers.facebook.com/docs/instagram-platform on 2026-10-11, and the docs listed `v26.0` as the latest API version.
 
@@ -365,7 +399,7 @@ These were checked on developers.facebook.com/docs/instagram-platform on 2026-10
 | --- | --- |
 | `instagram_business_basic` (required) | `/me` profile fields and the media list |
 | `instagram_business_manage_insights` (default) | Media and account insights |
-| `instagram_business_manage_comments` (opt-in) | Reading comments. Meta's permission also allows replying and deleting; InstaBoard only reads. |
+| `instagram_business_manage_comments` (opt-in) | Reading comments. Meta's permission also allows replying and deleting; SocialBoard only reads. |
 
 **Fields and metrics retrieved:**
 
@@ -433,7 +467,7 @@ These were checked on developers.facebook.com/docs/instagram-platform on 2026-10
 - **Separate tables:** live records live in dedicated tables (`instagram_connections`, `instagram_media`, `instagram_media_insights`, `instagram_account_insights`, `instagram_comments`, `instagram_sync_runs`), all with `workspace_id` and `source = instagram_api`. Provider IDs (`ig_user_id`, `ig_media_id`, `ig_comment_id`) are separate from internal IDs and unique per connection, which keeps upserts idempotent.
 - **Demo data:** demo records stay in the original tables with `is_demo = true`, and live numbers are never added to demo totals.
 - **Insight history:** media insights are snapshotted per sync (history kept). Account insights are keyed by their time range; re-fetching a range updates it, because Meta revises data for up to 48 h.
-- **Disconnect (in InstaBoard):** deletes the token **and** all media, insights and comments of that account. A tombstone row (username, dates) and the sync audit remain. Other workspace data is untouched. To revoke Meta's grant as well, the user removes the app in Instagram (**Settings → Apps and websites**).
+- **Disconnect (in SocialBoard):** deletes the token **and** all media, insights and comments of that account. A tombstone row (username, dates) and the sync audit remain. Other workspace data is untouched. To revoke Meta's grant as well, the user removes the app in Instagram (**Settings → Apps and websites**).
 - **Deauthorize callback:** deletes the tokens and marks the account *Needs reauthorization*.
 - **Data-deletion callback:** purges everything stored for that Instagram user, including the provider IDs, and returns `{url, confirmation_code}`. Users can check the status at `/integrations/instagram/data-deletion/{code}`.
 
@@ -474,6 +508,34 @@ These were checked on developers.facebook.com/docs/instagram-platform on 2026-10
 - the deauthorize and data-deletion callbacks.
 
 **No live Meta connection has been tested.** See *Testing with a real account* in the root README.
+
+### Publishing posts to Instagram
+
+Owners and Admins (permission `instagram:publish`) can publish or schedule posts from **Publish** in the web app. The account must have been connected with `instagram_content_publish` (Unified login) or `instagram_business_content_publish` (legacy login).
+
+Meta's flow, checked against developers.facebook.com/documentation/instagram-platform/content-publishing on 2026-11-27:
+
+1. `POST /{ig-id}/media` creates a **container**. Meta downloads the media from a **public https URL**. Pictures must be **JPEG**, at most 8 MB, with an aspect ratio between 4:5 and 1.91:1. Reels must be MP4 or MOV, 3 s to 15 min. Carousels are 2–10 child containers (`is_carousel_item=true`) plus a `CAROUSEL` parent. Stories use `media_type=STORIES` and take no caption.
+2. `GET /{container-id}?fields=status_code` is polled until `FINISHED`. Videos take a while; Meta suggests polling once a minute. SocialBoard checks every 30 s and gives up after 15 minutes.
+3. `POST /{ig-id}/media_publish` with `creation_id` publishes the post. SocialBoard then reads the post's `permalink`.
+
+How SocialBoard runs it:
+
+- **Background worker:** each post (`instagram_publications`) moves through `scheduled → queued → publishing → published | failed`. Scheduled and queued posts can be `cancelled`.
+- **Retries and duplicates:** rate limits and outages are retried 5 times with backoff. `media_publish` is never retried blindly. Before publishing again, the container status is read; `PUBLISHED` means the post already went out, so it is not posted twice.
+- **Uploads:** pictures uploaded to SocialBoard (JPEG, `PUT /integrations/instagram/publish-assets`) are served to Meta at `<API>/integrations/instagram/media/<random token>.jpg`. That URL is public but unguessable, and it only answers while a post using the picture is pending. The API must therefore be reachable over https (the host of `INSTAGRAM_REDIRECT_URI`). Otherwise use links to pictures that are already online. Videos are always given as links.
+- **Limits:** Meta allows 50 posts per account per 24 h, and 400 containers. `GET /integrations/instagram/accounts/{id}/publishing-limit` shows the live quota.
+- **Scheduling:** posts can be scheduled up to 75 days ahead. The worker's maintenance task, which runs every minute, starts posts when they are due.
+
+**Tests and live use:** tested only against a mocked Meta (`tests/test_instagram_publishing.py`). Check the first real posts on Instagram.
+
+### Ad Studio with an Instagram account's token
+
+With Unified login, the connection's system-user token can also carry `ads_management` (plus `ads_read`), and the ad account the person selected when connecting. Ad Studio's **Publish with** then offers that Instagram account next to the server token (`META_ADS_*`).
+
+- **Ad account:** `/me/adaccounts` for that token. If several are returned, `META_ADS_PUBLISH_ACCOUNT_ID` picks one. The choice is stored on the draft for activation and insights.
+- **Creative and placements:** the creative's `object_story_spec.instagram_user_id` is the Instagram account. The ad set runs on Instagram placements only (`publisher_platforms: ["instagram"]`). Everything is still created **PAUSED**.
+- **Facebook Page:** Meta's Instagram ads guide says to supply a Facebook Page as well. `META_ADS_PAGE_ID` is used when set; without it the Page is left out, and Meta may reject the creative. This is not verified against real Meta.
 
 ## Background sync & historical analytics (Phase 6)
 
@@ -632,7 +694,7 @@ The variables are listed in `backend/.env.example`.
 | `AI_API_KEY` | Required when enabled; server-side only. |
 | `AI_BASE_URL` | Required for `openai_compatible`; https only outside localhost. |
 | `AI_TIMEOUT_SECONDS`, `AI_MAX_RETRIES`, `AI_MAX_INPUT_CHARS`, `AI_MAX_OUTPUT_TOKENS` | Request limits. |
-| `AI_MONTHLY_TOKEN_LIMIT`, `AI_DAILY_REQUEST_LIMIT` | **InstaBoard-enforced** per-workspace limits on provider-reported tokens and requests, checked before each request. They are not a provider-side spending cap: one in-flight request can overshoot by its own size. Set provider-side caps in the provider console as well. |
+| `AI_MONTHLY_TOKEN_LIMIT`, `AI_DAILY_REQUEST_LIMIT` | **SocialBoard-enforced** per-workspace limits on provider-reported tokens and requests, checked before each request. They are not a provider-side spending cap: one in-flight request can overshoot by its own size. Set provider-side caps in the provider console as well. |
 | `AI_COMMENT_BATCH_SIZE`, `AI_COMMENT_JOB_LIMIT` | Comments per model call and per job. |
 | `AI_INSIGHT_CACHE_HOURS`, `AI_INSIGHT_TTL_DAYS`, `AI_MAX_INSIGHTS_PER_RUN`, `AI_ANALYSIS_MAX_DAYS` | Insight cache, review window, per-run cap and maximum period. |
 | `AI_SCHEDULED_INSIGHTS_ENABLED` | Daily scheduled insight runs, via the worker and beat. |
@@ -715,7 +777,7 @@ Every figure carries its definition, period, sample size, measured/calculated ki
 
 ### Jobs, usage and privacy
 
-- **Jobs:** AI jobs run on the existing Celery worker (`instaboard.ai.run_job`). Maintenance also recovers and re-sends AI jobs, and the daily `instaboard.ai.schedule_insights` is opt-in. Job states match Phase 6.
+- **Jobs:** AI jobs run on the existing Celery worker (`socialboard.ai.run_job`). Maintenance also recovers and re-sends AI jobs, and the daily `socialboard.ai.schedule_insights` is opt-in. Job states match Phase 6.
 - **Idempotency:** one active job per (workspace, request key). Repeated requests return it.
 - **Retries:** for rate limits (honouring `Retry-After`), timeouts, provider unavailability and invalid output, with backoff and jitter, up to `AI_MAX_RETRIES`. Auth/config errors, disabled AI and exhausted budgets fail immediately.
 - **`ai_usage_records`:** one row per provider call, holding task, provider, model, prompt version, outcome, provider-reported tokens and latency. `GET /api/v1/ai/status` shows this month's usage, failures and limits.
@@ -728,7 +790,7 @@ Every figure carries its definition, period, sample size, measured/calculated ki
 
 ```bash
 .venv/Scripts/python -m pytest -q tests/test_ai_evaluation.py           # deterministic parts (always)
-INSTABOARD_LIVE_AI_EVAL=1 .venv/Scripts/python -m pytest -q tests/test_ai_evaluation.py   # + live provider (costs tokens)
+SOCIALBOARD_LIVE_AI_EVAL=1 .venv/Scripts/python -m pytest -q tests/test_ai_evaluation.py   # + live provider (costs tokens)
 .venv/Scripts/python -m evaluation.run_comment_eval                      # live report → evaluation/results/ (git-ignored)
 ```
 

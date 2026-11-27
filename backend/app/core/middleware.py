@@ -22,7 +22,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .logging import request_id_var
 
-logger = logging.getLogger("instaboard.request")
+logger = logging.getLogger("socialboard.request")
 _SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 
 
@@ -60,6 +60,12 @@ class RequestContextMiddleware:
             request_id_var.reset(token)
 
 
+# Raw picture uploads (PUT with a binary body) may be larger than MAX_REQUEST_BYTES; their handlers enforce their own
+# per-endpoint limit (8 MB) while streaming. Matched on method + path suffix, so nothing else gains the larger limit.
+UPLOAD_PATH_SUFFIXES = ("/image", "/integrations/instagram/publish-assets")
+UPLOAD_MAX_BYTES = 9 * 1024 * 1024
+
+
 class BodySizeLimitMiddleware:
     def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
         self.app, self.max_bytes = app, max_bytes
@@ -68,9 +74,12 @@ class BodySizeLimitMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        limit = self.max_bytes
+        if scope.get("method") == "PUT" and str(scope.get("path", "")).rstrip("/").endswith(UPLOAD_PATH_SUFFIXES):
+            limit = max(limit, UPLOAD_MAX_BYTES)
         declared = dict(scope.get("headers") or []).get(b"content-length")
-        if declared is not None and declared.isdigit() and int(declared) > self.max_bytes:
-            await _too_large(send, self.max_bytes)
+        if declared is not None and declared.isdigit() and int(declared) > limit:
+            await _too_large(send, limit)
             return
         received = 0
         responded = False
@@ -87,9 +96,9 @@ class BodySizeLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_bytes:
+                if received > limit:
                     # Answer 413 ourselves (frameworks turn body-read errors into their own 400) and end the request.
-                    await _too_large(send, self.max_bytes)
+                    await _too_large(send, limit)
                     responded = True
                     return {"type": "http.disconnect"}
             return message
@@ -98,7 +107,7 @@ class BodySizeLimitMiddleware:
             await self.app(scope, limited_receive, tracking_send)
         except RequestBodyTooLarge:
             if not responded:
-                await _too_large(send, self.max_bytes)
+                await _too_large(send, limit)
 
 
 class RequestBodyTooLarge(Exception):

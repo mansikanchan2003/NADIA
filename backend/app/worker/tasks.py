@@ -12,17 +12,19 @@ from celery.signals import setup_logging, worker_ready
 from app.core.config import get_settings
 from app.core.database import build_engine, build_session_factory
 from app.services.instagram import jobs
+from app.services.instagram import publishing
 from app.services.instagram.crypto import TokenCipher
 from app.services.instagram.provider import InstagramClient
 
 from app.core.logging import configure_logging, job_id_var
 from app.services import housekeeping
+from app.services.ads import sync as ads_sync
 from app.services.intelligence import jobs as ai_jobs
 
 from .celery_app import TASK_MAINTENANCE, TASK_RUN_JOB, TASK_SCHEDULE, celery_app
-from .queue import TASK_AI_JOB, TASK_AI_SCHEDULE
+from .queue import TASK_ADS_JOB, TASK_ADS_SCHEDULE, TASK_AI_JOB, TASK_AI_SCHEDULE, TASK_PUBLISH, task_for_job
 
-logger = logging.getLogger("instaboard.worker")
+logger = logging.getLogger("socialboard.worker")
 
 
 @lru_cache
@@ -31,8 +33,22 @@ def _session_factory():
 
 
 def celery_dispatcher(job_id: str, countdown: float = 0.0) -> None:
-    task = TASK_AI_JOB if job_id.startswith("aij_") else TASK_RUN_JOB
-    celery_app.send_task(task, args=[job_id], countdown=max(0.0, countdown))
+    celery_app.send_task(task_for_job(job_id), args=[job_id], countdown=max(0.0, countdown))
+
+
+@celery_app.task(name=TASK_ADS_JOB, ignore_result=True)
+def run_ads_sync(run_id: str) -> str:
+    token = job_id_var.set(run_id)
+    try:
+        return ads_sync.execute_run(_session_factory(), get_settings(), run_id)
+    finally:
+        job_id_var.reset(token)
+
+
+@celery_app.task(name=TASK_ADS_SCHEDULE, ignore_result=True)
+def schedule_ads_sync() -> int:
+    with _session_factory()() as db:
+        return ads_sync.schedule_due(db, get_settings(), celery_dispatcher)
 
 
 @celery_app.task(name=TASK_AI_JOB, ignore_result=True)
@@ -71,6 +87,21 @@ def _run_sync_job(job_id: str) -> str:
     )
 
 
+@celery_app.task(name=TASK_PUBLISH, ignore_result=True)
+def run_publication(publication_id: str) -> str:
+    token = job_id_var.set(publication_id)
+    try:
+        settings = get_settings()
+        if not settings.instagram_enabled:
+            logger.warning("Instagram integration disabled; post %s left queued", publication_id)
+            return "disabled"
+        return publishing.execute_publication(
+            _session_factory(), settings, client_factory=lambda: InstagramClient(settings),
+            cipher_factory=lambda: TokenCipher.from_settings(settings), dispatcher=celery_dispatcher, publication_id=publication_id)
+    finally:
+        job_id_var.reset(token)
+
+
 @celery_app.task(name=TASK_SCHEDULE, ignore_result=True)
 def schedule_syncs() -> int:
     settings = get_settings()
@@ -83,8 +114,11 @@ def schedule_syncs() -> int:
 @celery_app.task(name=TASK_MAINTENANCE, ignore_result=True)
 def maintenance() -> dict:
     with _session_factory()() as db:
-        reaped = jobs.reap_stale_jobs(db) + ai_jobs.reap_stale_ai_jobs(db)
-        dispatched = jobs.dispatch_due_jobs(db, celery_dispatcher) + ai_jobs.dispatch_due_ai_jobs(db, celery_dispatcher)
+        reaped = jobs.reap_stale_jobs(db) + ai_jobs.reap_stale_ai_jobs(db) + ads_sync.reap_stale_runs(db)
+        dispatched = (jobs.dispatch_due_jobs(db, celery_dispatcher) + ai_jobs.dispatch_due_ai_jobs(db, celery_dispatcher)
+                      + ads_sync.dispatch_due_runs(db, celery_dispatcher))
+        if get_settings().instagram_enabled:
+            dispatched += publishing.dispatch_due(db, celery_dispatcher)
         cleaned = housekeeping.run(db)
         jobs.record_heartbeat(db, "worker", {"reaped": reaped, "dispatched": dispatched, "cleaned": cleaned, "host": socket.gethostname(), "pid": os.getpid()})
     return {"reaped": reaped, "dispatched": dispatched, "cleaned": cleaned}

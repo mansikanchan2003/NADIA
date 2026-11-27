@@ -16,6 +16,6 @@ describe('format helpers', () => {
     expect(formatDate('2024-10-03')).toBe('Oct 03, 2024');
     expect(formatDateRange('2024-10-01', '2024-10-31')).toBe('Oct 01 - Oct 31');
     expect(formatDateRange(null, null)).toBe('—');
-    expect(initials('Priya Sharma')).toBe('PS');
+    expect(initials('Mansi Kanchan')).toBe('MK');
   });
 });

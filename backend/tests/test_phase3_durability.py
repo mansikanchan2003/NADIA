@@ -28,7 +28,7 @@ def committing_client(engine, db_url):
 
     app = create_app(make_settings(db_url))
     with Session(engine) as s, s.begin():
-        token, session = _new_session(s, app.state.settings, s.get(User, "usr_test_usr-priya"), "ws-eko-india", user_agent="pytest", ip="testclient")
+        token, session = _new_session(s, app.state.settings, s.get(User, "usr_test_usr-mansi"), "ws-eko-india", user_agent="pytest", ip="testclient")
         session_id, digest = session.id, session.token_hash
     with TestClient(app, raise_server_exceptions=False) as client:
         client.cookies.set(app.state.settings.session_cookie_name, token)

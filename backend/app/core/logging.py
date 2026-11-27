@@ -24,7 +24,7 @@ _PATTERNS = [
     (re.compile(r"(?<![A-Za-z0-9_])((?:code|state|signed_request|access_token|client_secret|token|password|api_key|key)=)[^&\s\"']+", re.I), r"\1[redacted]"),
     (re.compile(r"(authorization:\s*bearer\s+)[A-Za-z0-9._~+/=-]+", re.I), r"\1[redacted]"),
     (re.compile(r"(x-api-key:\s*)\S+", re.I), r"\1[redacted]"),
-    (re.compile(r"(instaboard_session=)[^;\s\"']+", re.I), r"\1[redacted]"),
+    (re.compile(r"(socialboard_session=)[^;\s\"']+", re.I), r"\1[redacted]"),
 ]
 
 
@@ -91,9 +91,9 @@ def configure_logging(*, fmt: str = "text", level: str = "INFO") -> None:
     handler.addFilter(RedactingFilter())
     if _configured:
         for existing in list(root.handlers):
-            if getattr(existing, "_instaboard", False):
+            if getattr(existing, "_socialboard", False):
                 root.removeHandler(existing)
-    handler._instaboard = True  # type: ignore[attr-defined]
+    handler._socialboard = True  # type: ignore[attr-defined]
     root.addHandler(handler)
     root.setLevel(level.upper())
     for name in ("uvicorn", "uvicorn.error", "uvicorn.access", "celery"):

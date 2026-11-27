@@ -1,137 +1,126 @@
 import { Link } from 'react-router-dom';
-import { Badge, CampaignStatusBadge } from '@/components/ui/Badge';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Badge, CampaignStatusBadge, DemoBadge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Dropdown, MenuItem } from '@/components/ui/Controls';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
+import { useT } from '@/i18n/I18nContext';
 import { formatDate } from '@/lib/format';
 import { downloadCsv } from '../csv';
 import { contentTypeMeta, formatDuration, isVideo } from '../contentMeta';
 import { metricsCsvRows, type AnalyticsPageData } from './model';
 
-const actionCls =
-  'px-3 py-1.5 bg-surface-card hover:bg-surface-canvas text-text-primary border border-border-strong rounded-lg text-label-md font-label-md font-semibold flex items-center gap-1.5 transition-colors';
-
-/** Context bar: back link, campaign pill, title + status/duration, and page actions. */
+/** Breadcrumb, post title with status, one short info line and the page actions. */
 export function ReelHeader({ data }: { data: AnalyticsPageData }) {
-  const { item, campaign, analytics } = data;
+  const t = useT();
+  const { item, campaign } = data;
   const toast = useToast();
 
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      toast({ title: 'Link copied', description: 'The link to this analytics page is on your clipboard.' });
+      toast({ title: t('Link copied') });
     } catch {
-      toast({ tone: 'warning', title: 'Could not copy link', description: window.location.href });
+      toast({ tone: 'warning', title: t('Could not copy the link'), description: window.location.href });
     }
   };
 
   const downloadMetrics = () => {
     downloadCsv(`${item.id}-metrics-demo.csv`, metricsCsvRows(data));
-    toast({ tone: 'demo', title: 'Metrics CSV downloaded', description: 'Generated in your browser from the demo dataset.' });
+    toast({ tone: 'demo', title: t('CSV downloaded'), description: t('Made from sample data.') });
   };
 
-  const formatPill = isVideo(item)
-    ? { icon: 'timer', label: `${formatDuration(item.durationSec)}s` }
+  const formatLabel = isVideo(item)
+    ? formatDuration(item.durationSec)
     : item.type === 'carousel'
-      ? { icon: 'photo_library', label: `${item.slides ?? 0} slides` }
-      : { icon: 'image', label: 'Single image' };
+      ? t('{count} slides', { count: item.slides ?? 0 })
+      : t('Single photo');
 
   return (
-    <section className="mb-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-strong pb-4">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-3 mb-1.5">
-          <Link to="/content" className="inline-flex items-center gap-1 text-label-md font-label-md font-medium text-text-secondary hover:text-primary transition-colors">
-            <Icon name="arrow_back" className="text-[14px]" />
-            <span>Back to Content</span>
-          </Link>
+    <PageHeader
+      breadcrumbs={[{ label: t('Content'), to: '/content' }, { label: item.title }]}
+      title={item.title}
+      titleAddon={
+        <>
+          {campaign ? <CampaignStatusBadge status={campaign.status} /> : <Badge tone="neutral">{t('No campaign')}</Badge>}
+          <DemoBadge />
+        </>
+      }
+      description={
+        <>
+          {t(contentTypeMeta[item.type].label)} · {formatLabel} · {t('Posted {date}', { date: formatDate(item.publishedAt) })}
           {campaign && (
             <>
-              <span className="text-text-tertiary">•</span>
-              <Link
-                to={`/campaigns/${campaign.id}`}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-low border border-border-strong text-text-primary text-label-sm font-label-sm font-semibold hover:border-primary-container transition-all"
-              >
-                <span>
-                  Associated Campaign: <strong>{campaign.name.replace(/ Campaign$/, '')}</strong>
-                </span>
-                <Icon name="arrow_forward" className="text-[12px]" />
+              {' · '}
+              <Link to={`/campaigns/${campaign.id}`} className="text-text-secondary hover:text-text-primary hover:underline">
+                {campaign.name}
               </Link>
             </>
           )}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-headline-md md:text-headline-lg font-headline-lg text-text-primary">{item.title}</h1>
-          {campaign ? <CampaignStatusBadge status={campaign.status} /> : <Badge tone="neutral">Organic</Badge>}
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-card-subtle border border-border-strong text-text-secondary text-label-sm font-label-sm">
-            <Icon name={formatPill.icon} className="text-[12px]" />
-            {formatPill.label}
-          </span>
-          <span className="text-label-sm font-label-sm text-text-secondary">
-            {contentTypeMeta[item.type].label}
-            {analytics?.resolution ? ` • ${analytics.resolution}` : ''} • Published {formatDate(item.publishedAt)}
-          </span>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        {campaign && (
-          <Link to={`/campaigns/${campaign.id}`} className={actionCls}>
-            <Icon name="share" className="text-[14px]" />
-            <span>View Campaign</span>
-          </Link>
-        )}
-        <button
-          type="button"
-          className={actionCls}
-          onClick={() =>
-            toast({
-              tone: 'demo',
-              title: 'No Instagram permalink',
-              description: 'Demo content is not linked to a real Instagram post. Connected accounts would open the original media here.',
-            })
-          }
-        >
-          <Icon name="open_in_new" className="text-[14px]" />
-          <span>Open on Instagram</span>
-        </button>
-        <Dropdown
-          label="More options"
-          trigger={({ toggle, open }) => (
-            <button
-              type="button"
-              onClick={toggle}
-              aria-expanded={open}
-              aria-label="More options"
-              title="More Options"
-              className="p-1.5 bg-surface-card hover:bg-surface-canvas text-text-secondary border border-border-strong rounded-lg transition-colors"
-            >
-              <Icon name="more_vert" />
-            </button>
-          )}
-        >
-          {(close) => (
-            <>
-              <MenuItem
-                icon="link"
-                onClick={() => {
-                  close();
-                  void copyLink();
-                }}
+        </>
+      }
+      actions={
+        <>
+          <Button
+            variant="secondary"
+            size="md"
+            icon="open_in_new"
+            onClick={() => toast({ tone: 'demo', title: t('Not linked to Instagram'), description: t('Sample posts have no Instagram link.') })}
+          >
+            {t('Open on Instagram')}
+          </Button>
+          <Dropdown
+            label={t('More')}
+            trigger={({ toggle, open }) => (
+              <button
+                type="button"
+                onClick={toggle}
+                aria-expanded={open}
+                aria-label={t('More')}
+                title={t('More')}
+                className="h-9 w-9 flex items-center justify-center bg-surface-card hover:bg-surface-canvas text-text-secondary border border-border-strong rounded-lg transition-colors"
               >
-                Copy link to this page
-              </MenuItem>
-              <MenuItem
-                icon="file_download"
-                onClick={() => {
-                  close();
-                  downloadMetrics();
-                }}
-              >
-                Download metrics CSV
-              </MenuItem>
-            </>
-          )}
-        </Dropdown>
-      </div>
-    </section>
+                <Icon name="more_vert" />
+              </button>
+            )}
+          >
+            {(close) => (
+              <>
+                {campaign && (
+                  <Link
+                    to={`/campaigns/${campaign.id}`}
+                    role="menuitem"
+                    onClick={close}
+                    className="w-full flex items-center gap-2 px-3 py-1.5 text-label-md text-left text-text-primary hover:bg-slate-800"
+                  >
+                    <Icon name="campaign" className="text-[1rem] text-text-secondary" />
+                    {t('View campaign')}
+                  </Link>
+                )}
+                <MenuItem
+                  icon="link"
+                  onClick={() => {
+                    close();
+                    void copyLink();
+                  }}
+                >
+                  {t('Copy link')}
+                </MenuItem>
+                <MenuItem
+                  icon="file_download"
+                  onClick={() => {
+                    close();
+                    downloadMetrics();
+                  }}
+                >
+                  {t('Download CSV')}
+                </MenuItem>
+              </>
+            )}
+          </Dropdown>
+        </>
+      }
+    />
   );
 }

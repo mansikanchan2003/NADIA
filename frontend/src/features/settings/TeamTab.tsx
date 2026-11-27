@@ -1,5 +1,5 @@
-import { modeText } from '@/lib/config';
 import { useMemo, useState } from 'react';
+import { useAuth } from '@/app/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Controls';
 import { Icon } from '@/components/ui/Icon';
@@ -9,33 +9,36 @@ import { QueryState, Skeleton } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { useMutation } from '@/hooks/useMutation';
 import { useQuery } from '@/hooks/useQuery';
+import { msg, useT } from '@/i18n/I18nContext';
+import { modeText } from '@/lib/config';
 import { cn } from '@/lib/format';
-import { useAuth } from '@/app/AuthContext';
 import { sessionUser, workspaceService } from '@/services/workspace';
 import type { TeamMember } from '@/types/domain';
 import { InviteMemberModal } from './InviteMemberModal';
-import { ConfirmModal } from './settingsUi';
+import { ConfirmModal, roleLabel, SectionTitle } from './settingsUi';
 
 type Access = TeamMember['access'];
 export type AssignableAccess = Exclude<Access, 'Owner'>;
 
 export const accessStyles: Record<Access, string> = {
-  Owner: 'bg-amber-50 text-amber-900 border-amber-200',
-  Admin: 'bg-indigo-50 text-indigo-800 border-indigo-200',
-  Editor: 'bg-sky-50 text-sky-800 border-sky-200',
-  Viewer: 'bg-slate-100 text-slate-700 border-slate-200',
+  Owner: 'bg-amber-900/40 text-amber-300 border-amber-800',
+  Admin: 'bg-purple-900/40 text-purple-300 border-purple-800',
+  Editor: 'bg-sky-900/40 text-sky-300 border-sky-800',
+  Viewer: 'bg-slate-800 text-slate-300 border-slate-800',
 };
 
-export const accessDescriptions: Record<Access, { border: string; text: string }> = {
-  Owner: { border: 'border-primary-container', text: 'Full control: workspace parameters, integrations, billing and role assignment.' },
-  Admin: { border: 'border-indigo-500', text: 'Manage campaigns, Instagram integrations, team access and workspace settings.' },
-  Editor: { border: 'border-sky-500', text: 'Full access to dashboards, reports, AI insights, content tagging and comment triage.' },
-  Viewer: { border: 'border-slate-400', text: 'Read-only visibility for executive stakeholders and audit compliance reviewers.' },
+/** What each role can do (English; translate with t()). */
+export const accessDescriptions: Record<Access, string> = {
+  Owner: msg('Everything, including roles and billing.'),
+  Admin: msg('Campaigns, Instagram accounts, team and settings.'),
+  Editor: msg('Dashboards, reports, AI insights, content and comments.'),
+  Viewer: msg('Can look at everything but not change it.'),
 };
 
 const SEAT_LIMIT = 10;
 
 export function TeamTab() {
+  const t = useT();
   const toast = useToast();
   const auth = useAuth();
   const youId = auth.me?.member.id ?? sessionUser.id;
@@ -51,22 +54,27 @@ export function TeamTab() {
   const updateAccess = useMutation(workspaceService.updateMemberAccess, {
     invalidate: ['workspace', 'activity'],
     onSuccess: (m) => {
-      toast({ title: 'Access updated', description: `${m.name} is now ${m.access}. ${modeText("Changed in this session's demo team list only.", 'Saved to the InstaBoard database. No email or identity provider is involved.')}` });
+      toast({ title: t('Role updated'), description: t('{name} is now {role}.', { name: m.name, role: t(roleLabel(m.access)) }) });
       setEditing(null);
     },
-    onError: (e) => toast({ tone: 'error', title: 'Could not change access', description: e.message }),
+    onError: (e) => toast({ tone: 'error', title: t('Could not change the role'), description: e.message }),
+  });
+  const approve = useMutation(workspaceService.approveMember, {
+    invalidate: ['workspace', 'activity'],
+    onSuccess: (m) => toast({ tone: 'success', title: t('Sign-up approved'), description: t('{name} can now sign in as {role}.', { name: m.name, role: t(roleLabel(m.access)) }) }),
+    onError: (e) => toast({ tone: 'error', title: t('Could not approve'), description: e.message }),
   });
   const remove = useMutation(workspaceService.removeMember, {
     invalidate: ['workspace', 'activity'],
     onSuccess: () => {
       toast({
         tone: 'demo',
-        title: removing?.status === 'invited' ? 'Invitation revoked (demo)' : 'Member removed (demo)',
-        description: modeText('Removed from this session’s demo team list only — refreshing the page restores the sample team.', 'Removed from the workspace in the InstaBoard database. No external account is deleted.'),
+        title: removing?.status === 'pending' ? t('Sign-up declined') : removing?.status === 'invited' ? t('Invitation cancelled') : t('Member removed'),
+        description: modeText(t('Demo only: refreshing the page brings the sample team back.'), t('Removed from this workspace.')),
       });
       setRemoving(null);
     },
-    onError: (e) => toast({ tone: 'error', title: 'Could not remove member', description: e.message }),
+    onError: (e) => toast({ tone: 'error', title: t('Could not remove member'), description: e.message }),
   });
 
   const team = useMemo(() => teamQ.data ?? [], [teamQ.data]);
@@ -75,72 +83,58 @@ export function TeamTab() {
     return q ? team.filter((m) => [m.name, m.email, m.role, m.access].join(' ').toLowerCase().includes(q)) : team;
   }, [team, filter]);
   const active = team.filter((m) => m.status === 'active').length;
-  const pending = team.filter((m) => m.status === 'invited').length;
+  const invitedCount = team.filter((m) => m.status === 'invited').length;
+  const awaitingCount = team.filter((m) => m.status === 'pending').length;
+
+  const statusLabel = (m: TeamMember) =>
+    m.status === 'pending' ? t('Waiting for approval') : m.status === 'invited' ? t('Invited') : m.status === 'active' ? t('Active') : t('Suspended');
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-surface-card border border-border-strong rounded-lg p-4">
-          <span className="font-label-sm text-label-sm text-text-secondary block mb-1">Total Team Seats</span>
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="font-metric-stat-lg text-metric-stat-lg text-text-primary font-bold tnum">
-              {team.length} / {SEAT_LIMIT}
-            </span>
-            <span className="font-label-code text-label-code text-text-tertiary">SEATS ALLOCATED</span>
-          </div>
-        </div>
-        <div className="bg-surface-card border border-border-strong rounded-lg p-4">
-          <span className="font-label-sm text-label-sm text-text-secondary block mb-1">Active Members</span>
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="font-metric-stat-lg text-metric-stat-lg text-emerald-600 font-bold tnum">{active}</span>
-            <span className="font-label-code text-label-code bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">ACTIVE</span>
-          </div>
-        </div>
-        <div className="bg-surface-card border border-border-strong rounded-lg p-4">
-          <span className="font-label-sm text-label-sm text-text-secondary block mb-1">Pending Invitations</span>
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="font-metric-stat-lg text-metric-stat-lg text-amber-600 font-bold tnum">{pending}</span>
-            <span className="font-label-code text-label-code bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded border border-amber-200">AWAITING ACCEPTANCE</span>
-          </div>
-        </div>
-        <div className="bg-surface-card border border-border-strong rounded-lg p-4 flex flex-col justify-center items-start">
-          <button
-            type="button"
-            disabled={team.length >= SEAT_LIMIT || !canManage}
-            onClick={() => setInviteOpen(true)}
-            className="w-full h-10 px-4 rounded bg-primary-container text-text-primary font-label-md text-label-md font-bold hover:bg-brand-primary-hover shadow-sm flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Icon name="person_add" className="text-[18px]" />
-            <span>Invite Team Member</span>
-          </button>
-          {!canManage && <span className="text-[11px] text-text-tertiary mt-1">Only workspace owners and admins can invite members.</span>}
-          {team.length >= SEAT_LIMIT && <span className="text-[11px] text-text-tertiary mt-1">All {SEAT_LIMIT} seats are allocated.</span>}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 bg-surface-canvas p-4 rounded-lg border border-border-strong font-body-sm text-body-sm">
-        {(Object.keys(accessDescriptions) as Access[]).map((a) => (
-          <div key={a} className={cn('p-2 border-l-2 bg-surface-card rounded-r', accessDescriptions[a].border)}>
-            <span className="font-label-sm text-label-sm font-bold text-text-primary block">{a}</span>
-            <span className="text-text-secondary text-xs">{accessDescriptions[a].text}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-surface-card border border-border-strong rounded-lg overflow-hidden shadow-sm">
-        <div className="px-5 py-3.5 border-b border-border-strong flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-surface-canvas">
-          <div className="flex items-center gap-2">
-            <span className="font-headline-sm text-headline-sm text-text-primary font-bold">Workspace Members</span>
-            <span className="font-label-code text-label-code bg-surface-card px-2 py-0.5 rounded border border-border-strong text-text-secondary">{team.length} TOTAL</span>
-          </div>
-          <input
-            type="search"
-            aria-label="Filter team members"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="h-8 px-2.5 text-xs rounded bg-surface-card border border-border-strong text-text-primary focus:outline-none focus:ring-1 focus:ring-border-focused w-full sm:w-52"
-            placeholder="Filter team members..."
+      <div className="bg-surface-card border border-border-strong rounded-xl shadow-card overflow-hidden">
+        <div className="p-5 pb-4">
+          <SectionTitle
+            className="mb-3"
+            title={t('Team members')}
+            subtitle={t('{used} of {limit} seats used · {active} active · {invited} invited', { used: team.length, limit: SEAT_LIMIT, active, invited: invitedCount })}
+            actions={
+              <Button
+                variant="primary"
+                icon="person_add"
+                disabled={team.length >= SEAT_LIMIT || !canManage}
+                title={!canManage ? t('Only owners and admins can invite people.') : team.length >= SEAT_LIMIT ? t('All seats are used.') : undefined}
+                onClick={() => setInviteOpen(true)}
+              >
+                {t('Invite member')}
+              </Button>
+            }
           />
+          {awaitingCount > 0 && (
+            <p className="mb-3 flex items-center gap-1.5 rounded-full bg-amber-900/30 border border-amber-800 text-amber-300 text-body-sm px-3 py-1 w-fit">
+              <Icon name="hourglass_top" className="text-[1rem]" />
+              {t('{count} sign-ups waiting for approval', { count: awaitingCount })}
+            </p>
+          )}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <input
+              type="search"
+              aria-label={t('Search team members')}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="h-9 px-3 text-sm rounded-lg bg-slate-950 border border-slate-700 text-text-primary focus:outline-none focus:ring-1 focus:ring-border-focused w-full sm:w-64"
+              placeholder={t('Search by name or email')}
+            />
+            <details className="text-body-sm text-text-secondary">
+              <summary className="cursor-pointer select-none hover:text-text-primary">{t('What can each role do?')}</summary>
+              <ul className="mt-2 space-y-1">
+                {(Object.keys(accessDescriptions) as Access[]).map((a) => (
+                  <li key={a}>
+                    <span className="font-semibold text-text-primary">{t(roleLabel(a))}:</span> {t(accessDescriptions[a])}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </div>
         </div>
         <QueryState
           query={teamQ}
@@ -151,25 +145,25 @@ export function TeamTab() {
               ))}
             </div>
           }
-          empty={<p className="p-6 text-center text-body-sm text-text-secondary">No team members yet. Invite your first collaborator.</p>}
+          empty={<p className="p-6 text-center text-body-sm text-text-secondary">{t('No team members yet. Invite your first teammate.')}</p>}
         >
           {() => (
-            <div className="overflow-x-auto custom-scrollbar">
-              <table className="w-full text-left border-collapse min-w-[760px]">
+            <div className="overflow-x-auto custom-scrollbar border-t border-border-strong">
+              <table className="w-full text-left border-collapse min-w-[720px]">
                 <thead>
-                  <tr className="bg-surface-canvas border-b border-border-strong text-text-secondary font-label-code text-label-code uppercase tracking-wider">
-                    <th className="py-3 px-5">Member Name &amp; Email</th>
-                    <th className="py-3 px-5">Workspace Role</th>
-                    <th className="py-3 px-5">Access Status</th>
-                    <th className="py-3 px-5">Last Activity</th>
-                    <th className="py-3 px-5 text-right">Actions</th>
+                  <tr className="text-text-secondary text-label-sm font-semibold">
+                    <th className="py-3 px-5">{t('Member')}</th>
+                    <th className="py-3 px-5">{t('Role')}</th>
+                    <th className="py-3 px-5">{t('Status')}</th>
+                    <th className="py-3 px-5">{t('Last active')}</th>
+                    <th className="py-3 px-5 text-right">{t('Actions')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border-subtle font-body-md text-body-md">
+                <tbody className="divide-y divide-border-subtle text-body-md">
                   {visible.length === 0 && (
                     <tr>
                       <td colSpan={5} className="py-6 px-5 text-center text-body-sm text-text-secondary">
-                        No members match “{filter}”.
+                        {t('No members match “{query}”.', { query: filter })}
                       </td>
                     </tr>
                   )}
@@ -177,68 +171,73 @@ export function TeamTab() {
                     const you = m.id === youId;
                     const manageable = canManage && !you && (m.access !== 'Admin' || canManageAdmins);
                     const invited = m.status === 'invited';
+                    const awaiting = m.status === 'pending';
                     return (
-                      <tr key={m.id} className={cn('transition-colors', invited ? 'bg-amber-50/20 hover:bg-amber-50/40' : 'hover:bg-surface-canvas')}>
-                        <td className="py-3.5 px-5">
+                      <tr key={m.id} className={cn('transition-colors', awaiting ? 'bg-amber-900/20 hover:bg-amber-900/30' : 'hover:bg-surface-canvas')}>
+                        <td className="py-3 px-5">
                           <div className="flex items-center gap-3">
-                            <Avatar name={m.name} src={m.avatarUrl} className={invited ? 'border-dashed border-amber-400' : undefined} />
+                            <Avatar name={m.name} src={m.avatarUrl} className={invited || awaiting ? 'border-dashed border-amber-400' : undefined} />
                             <div className="min-w-0">
                               <div className="font-semibold text-text-primary flex items-center gap-1.5">
                                 <span>{m.name}</span>
-                                {you && <span className="font-label-code text-label-code bg-amber-100 text-amber-800 px-1 rounded">YOU</span>}
+                                {you && <span className="text-[0.6875rem] bg-amber-900/40 text-amber-300 px-1.5 rounded-full">{t('You')}</span>}
                               </div>
                               <div className="text-xs text-text-tertiary">
-                                {m.email} · {m.role}
+                                {m.email}
+                                {m.role ? ` · ${m.role}` : ''}
                               </div>
                             </div>
                           </div>
                         </td>
-                        <td className="py-3.5 px-5">
-                          <span className={cn('font-label-sm text-label-sm font-semibold px-2 py-0.5 rounded-full border', accessStyles[m.access])}>{m.access}</span>
+                        <td className="py-3 px-5">
+                          <span className={cn('text-label-sm font-semibold px-2 py-0.5 rounded-full border', accessStyles[m.access])}>{t(roleLabel(m.access))}</span>
                         </td>
-                        <td className="py-3.5 px-5">
-                          <div className="flex items-center gap-1.5">
-                            <span className={cn('w-2 h-2 rounded-full', invited ? 'bg-amber-500 animate-pulse' : m.status === 'active' ? 'bg-status-active' : 'bg-text-tertiary')} />
-                            <span className={cn('font-label-sm text-label-sm', invited ? 'text-amber-800 font-medium' : 'text-text-primary')}>
-                              {invited ? 'Pending invitation' : m.status === 'active' ? 'Active' : 'Suspended'}
-                            </span>
-                          </div>
+                        <td className="py-3 px-5">
+                          <span className="flex items-center gap-1.5 text-label-sm">
+                            <span className={cn('w-2 h-2 rounded-full', invited || awaiting ? 'bg-gold' : m.status === 'active' ? 'bg-status-active' : 'bg-text-tertiary')} />
+                            <span className={invited || awaiting ? 'text-amber-300 font-medium' : 'text-text-primary'}>{statusLabel(m)}</span>
+                          </span>
                         </td>
-                        <td className="py-3.5 px-5 text-xs text-text-secondary">{you ? 'Active now (Current Session)' : m.lastActive}</td>
-                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                          {m.access === 'Owner' ? (
-                            <span className="font-label-sm text-label-sm text-text-tertiary italic">Account Owner</span>
-                          ) : !manageable ? (
-                            <span className="font-label-sm text-label-sm text-text-tertiary italic">{you ? 'You' : 'No permission'}</span>
-                          ) : invited ? (
+                        <td className="py-3 px-5 text-xs text-text-secondary">{you ? t('Now') : m.lastActive}</td>
+                        <td className="py-3 px-5 text-right whitespace-nowrap">
+                          {m.access === 'Owner' || !manageable ? (
+                            <span className="text-label-sm text-text-tertiary">—</span>
+                          ) : awaiting ? (
                             <div className="flex items-center justify-end gap-2">
+                              <Button size="xs" variant="primary" icon="check" disabled={approve.isPending} onClick={() => approve.mutate(m.id)}>
+                                {t('Approve')}
+                              </Button>
+                              <Button size="xs" variant="ghost" onClick={() => setRemoving(m)}>
+                                {t('Decline')}
+                              </Button>
+                            </div>
+                          ) : invited ? (
+                            <div className="flex items-center justify-end gap-3">
                               <button
                                 type="button"
-                                className="font-label-sm text-label-sm text-primary font-medium hover:underline"
-                                onClick={() => toast({ tone: 'demo', title: 'Invite not re-sent', description: `The prototype has no email service, so nothing was sent to ${m.email}.` })}
+                                className="text-label-sm text-primary font-medium hover:underline"
+                                onClick={() => toast({ tone: 'demo', title: t('Invite not sent again'), description: t('There is no email service yet, so nothing was sent to {email}.', { email: m.email }) })}
                               >
-                                Resend Invite
+                                {t('Resend')}
                               </button>
-                              <span className="text-text-tertiary">•</span>
-                              <button type="button" className="font-label-sm text-label-sm text-error hover:underline" onClick={() => setRemoving(m)}>
-                                Revoke
+                              <button type="button" className="text-label-sm text-error hover:underline" onClick={() => setRemoving(m)}>
+                                {t('Cancel invite')}
                               </button>
                             </div>
                           ) : (
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-3">
                               <button
                                 type="button"
-                                className="font-label-sm text-label-sm text-text-secondary hover:text-text-primary"
+                                className="text-label-sm text-text-secondary hover:text-text-primary"
                                 onClick={() => {
                                   setEditing(m);
                                   setEditAccess(m.access as AssignableAccess);
                                 }}
                               >
-                                Edit Role
+                                {t('Change role')}
                               </button>
-                              <span className="text-text-tertiary">•</span>
-                              <button type="button" className="font-label-sm text-label-sm text-error hover:underline" onClick={() => setRemoving(m)}>
-                                Remove
+                              <button type="button" className="text-label-sm text-error hover:underline" onClick={() => setRemoving(m)}>
+                                {t('Remove')}
                               </button>
                             </div>
                           )}
@@ -260,33 +259,33 @@ export function TeamTab() {
         onClose={() => setEditing(null)}
         size="sm"
         icon="manage_accounts"
-        title="Edit workspace role"
+        title={t('Change role')}
         subtitle={editing ? `${editing.name} · ${editing.email}` : undefined}
         footer={
           <>
-            <Button onClick={() => setEditing(null)}>Cancel</Button>
+            <Button onClick={() => setEditing(null)}>{t('Cancel')}</Button>
             <Button
               variant="primary"
               loading={updateAccess.isPending}
               disabled={!editing || editing.access === editAccess}
               onClick={() => editing && updateAccess.mutate(editing.id, editAccess)}
             >
-              Save role
+              {t('Save role')}
             </Button>
           </>
         }
       >
-        <label htmlFor="edit-access" className="block font-label-sm text-label-sm text-text-primary mb-1">
-          Access level
+        <label htmlFor="edit-access" className="block text-label-sm font-semibold text-text-primary mb-1">
+          {t('Role')}
         </label>
         <Select id="edit-access" className="w-full" value={editAccess} onChange={(e) => setEditAccess(e.target.value as AssignableAccess)}>
           {((canManageAdmins ? ['Admin', 'Editor', 'Viewer'] : ['Editor', 'Viewer']) as AssignableAccess[]).map((a) => (
             <option key={a} value={a}>
-              {a}
+              {t(roleLabel(a))}
             </option>
           ))}
         </Select>
-        <p className="text-body-sm text-text-secondary mt-2">{accessDescriptions[editAccess].text}</p>
+        <p className="text-body-sm text-text-secondary mt-2">{t(accessDescriptions[editAccess])}</p>
       </Modal>
 
       <ConfirmModal
@@ -294,16 +293,18 @@ export function TeamTab() {
         onClose={() => setRemoving(null)}
         onConfirm={() => removing && remove.mutate(removing.id)}
         loading={remove.isPending}
-        title={removing?.status === 'invited' ? 'Revoke invitation?' : 'Remove team member?'}
-        confirmLabel={removing?.status === 'invited' ? 'Revoke invitation' : 'Remove member'}
+        title={removing?.status === 'pending' ? t('Decline this sign-up?') : removing?.status === 'invited' ? t('Cancel this invitation?') : t('Remove this member?')}
+        confirmLabel={removing?.status === 'pending' ? t('Decline') : removing?.status === 'invited' ? t('Cancel invite') : t('Remove member')}
         icon="person_remove"
       >
         <p>
-          {removing?.status === 'invited'
-            ? `The pending invitation for ${removing?.email} will be withdrawn.`
-            : `${removing?.name} will lose access to the Eko India workspace.`}
+          {removing?.status === 'pending'
+            ? t('{email} will not get access. They can apply again later.', { email: removing?.email ?? '' })
+            : removing?.status === 'invited'
+              ? t('The invitation for {email} will stop working.', { email: removing?.email ?? '' })
+              : t('{name} will lose access to this workspace.', { name: removing?.name ?? '' })}
         </p>
-        <p className="text-text-tertiary">{modeText('Prototype: this only changes the in-memory demo team list for this session. No account is deleted.', 'This removes the member from the InstaBoard database only. No external account is deleted.')}</p>
+        <p className="text-text-tertiary">{modeText(t('Demo only: this changes the sample team for this session.'), t('No outside account is deleted.'))}</p>
       </ConfirmModal>
     </section>
   );

@@ -33,6 +33,7 @@ from app.schemas.base import ev, num
 from app.schemas.inputs import CampaignCreateIn, CampaignPatchIn, LeadCreateIn, LeadPatchIn
 
 from .audit import diff_rows, record_user_change
+from .qualification import sbi_reasons
 from .common import current_workspace, day_label, get_account, iso_date, iso_ist, next_position_first, reference, session_member, workspace_doc
 
 # ===================================================================================== workspace
@@ -251,7 +252,7 @@ def _next_campaign_code(db: Session) -> str:
     return f"#CAM-{max(numbers, default=8800) + 1}"
 
 
-# Allowed campaign status changes. Statuses are InstaBoard's own planning states — changing them
+# Allowed campaign status changes. Statuses are SocialBoard's own planning states — changing them
 # never publishes, pauses or edits anything on Instagram.
 CAMPAIGN_TRANSITIONS: dict[str, frozenset[str]] = {
     "draft": frozenset({"scheduled"}),
@@ -288,7 +289,7 @@ def create_campaign(db: Session, body: CampaignCreateIn) -> s.CampaignOut:
         summary=f"Created {campaign.code} \"{campaign.name}\" as {body.status}.", target_label=campaign.code,
         target_to=f"/campaigns/{campaign.id}", module="Campaigns", account_id=campaign.account_id,
         payload={"type": "CAMPAIGN_CREATED", "campaign_id": campaign.id, "status": body.status},
-        narrative_suffix="Saved in InstaBoard only — nothing was published to Instagram.",
+        narrative_suffix="Saved in SocialBoard only — nothing was published to Instagram.",
     )
     return campaign_out(campaign)
 
@@ -342,7 +343,7 @@ def update_campaign(db: Session, campaign_id: str, body: CampaignPatchIn) -> s.C
             summary=f"{campaign.code} \"{campaign.name}\": " + "; ".join(f"{c['field']} {c['before']} → {c['after']}" for c in changes[:3]) + ".",
             target_label=campaign.code, target_to=f"/campaigns/{campaign.id}", module="Campaigns", account_id=campaign.account_id,
             payload={"type": "CAMPAIGN_UPDATED", "campaign_id": campaign.id, "fields": sorted(patch)}, diff=changes,
-            narrative_suffix="Changed in InstaBoard only — nothing was changed on Instagram.",
+            narrative_suffix="Changed in SocialBoard only — nothing was changed on Instagram.",
         )
     return campaign_out(campaign)
 
@@ -400,7 +401,10 @@ def content_analytics(db: Session, content_id: str) -> dict | None:
 def lead_out(l: Lead) -> s.LeadOut:
     return s.LeadOut(id=l.id, name=l.name, handle=l.handle, location=l.location, campaign_id=l.campaign_id, content_id=l.content_id,
                      score=l.score, status=ev(l.status), source=ev(l.source), last_contact=l.last_contact_label,
-                     first_message=l.first_message, phone_masked=l.phone_masked, notes=l.notes, source_comment_id=l.source_comment_id)
+                     first_message=l.first_message, phone_masked=l.phone_masked, notes=l.notes, source_comment_id=l.source_comment_id,
+                     pincode=l.pincode, education_answer=l.education_answer, education_level=l.education_level, education_ok=l.education_ok,
+                     can_invest=l.can_invest, esaf_response=l.esaf_response, qualification_status=l.qualification_status,
+                     sbi_reasons=sbi_reasons(l.pincode_match, l.education_ok, l.can_invest) if l.qualification_status else None)
 
 
 def list_leads(db: Session, *, status: str | None = None, campaign_id: str | None = None, q: str | None = None) -> list[s.LeadOut]:
@@ -433,7 +437,24 @@ def lead_summary(db: Session) -> s.LeadPipelineSummaryOut:
     )
 
 
-LEAD_FIELD_LABELS = {"status": "Pipeline status", "notes": "Outreach notes", "name": "Name", "location": "Location", "phone_masked": "Phone"}
+LEAD_FIELD_LABELS = {"status": "Pipeline status", "notes": "Outreach notes", "name": "Name", "location": "Location", "phone_masked": "Phone",
+                     "pincode": "Pincode", "education_answer": "Education", "can_invest": "Can invest", "esaf_response": "ESAF response"}
+QUALIFICATION_FIELDS = ("pincode", "education_answer", "can_invest", "esaf_response")
+
+
+def requalify_lead(db: Session, lead: Lead) -> None:
+    """Recompute a lead's qualification (app.services.qualification). Pincode match = the lead's pincode is one of the SBI
+    service pincodes: every pincode in ads_targeting_records plus the csp_villages_geocoded reference pincodes."""
+    from app.services.ads.records import sbi_service_pincodes
+    from app.services.qualification import parse_education, qualify_lead
+
+    lead.education_level, lead.education_ok = parse_education(lead.education_answer)
+    if not any(getattr(lead, f) is not None for f in QUALIFICATION_FIELDS):
+        lead.qualification_status = lead.pincode_match = None  # nothing recorded yet
+        return
+    pins = sbi_service_pincodes(db) if lead.pincode else set()
+    lead.pincode_match = None if not lead.pincode or not pins else lead.pincode in pins
+    lead.qualification_status, _ = qualify_lead(lead.pincode_match, lead.education_ok, lead.can_invest, lead.esaf_response)
 
 
 def _get_lead(db: Session, lead_id: str) -> Lead:
@@ -452,7 +473,12 @@ def update_lead(db: Session, lead_id: str, body: LeadPatchIn) -> s.LeadOut:
     for key in LEAD_FIELD_LABELS:  # explicit allow-list
         if key in patch:
             setattr(lead, key, patch[key])
-    changes = diff_rows(before, patch, LEAD_FIELD_LABELS)
+    if any(f in patch for f in QUALIFICATION_FIELDS):
+        before_status = lead.qualification_status
+        requalify_lead(db, lead)
+        if lead.qualification_status != before_status:
+            before["qualification_status"], patch["qualification_status"] = before_status, lead.qualification_status
+    changes = diff_rows(before, patch, {**LEAD_FIELD_LABELS, "qualification_status": "Qualification"})
     if "status" in patch and patch["status"] != ev(before["status"]):
         lead.last_contact_label = "Just now"
     db.flush()
@@ -465,7 +491,7 @@ def update_lead(db: Session, lead_id: str, body: LeadPatchIn) -> s.LeadOut:
             summary=f"{lead.name} (@{lead.handle}): " + "; ".join(f"{c['field']} {c['before']} → {c['after']}" for c in audit_diff[:3]) + ".",
             target_label=f"@{lead.handle}", target_to=f"/leads?lead={lead.id}", module="Leads",
             payload={"type": "LEAD_UPDATED", "lead_id": lead.id, "fields": sorted(patch)}, diff=audit_diff,
-            narrative_suffix="Stored in InstaBoard only — no message was sent to the lead.",
+            narrative_suffix="Stored in SocialBoard only — no message was sent to the lead.",
         )
     return lead_out(lead)
 

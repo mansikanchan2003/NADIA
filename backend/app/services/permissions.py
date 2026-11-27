@@ -15,13 +15,19 @@ from __future__ import annotations
 from typing import Literal
 
 Role = Literal["Owner", "Admin", "Editor", "Viewer"]
-Permission = Literal["read", "notifications:read_state", "write", "settings:manage", "team:manage", "accounts:manage", "admins:manage"]
+Permission = Literal["read", "notifications:read_state", "write", "settings:manage", "team:manage", "accounts:manage", "admins:manage",
+                     "ads:leads", "ads:manage", "instagram:publish"]
 
+# Ads module: ``ads:leads`` = see lead/signup names, phones and answers and export Excel (others get masked values);
+# ``ads:manage`` = trigger Meta / signup syncs and publish or activate ads live from Ad Studio.
+# ``instagram:publish`` = publish or schedule posts on a connected Instagram account (public, so Owner/Admin only).
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     "Viewer": frozenset({"read", "notifications:read_state"}),
-    "Editor": frozenset({"read", "notifications:read_state", "write"}),
-    "Admin": frozenset({"read", "notifications:read_state", "write", "settings:manage", "team:manage", "accounts:manage"}),
-    "Owner": frozenset({"read", "notifications:read_state", "write", "settings:manage", "team:manage", "accounts:manage", "admins:manage"}),
+    "Editor": frozenset({"read", "notifications:read_state", "write", "ads:leads"}),
+    "Admin": frozenset({"read", "notifications:read_state", "write", "settings:manage", "team:manage", "accounts:manage", "ads:leads", "ads:manage",
+                        "instagram:publish"}),
+    "Owner": frozenset({"read", "notifications:read_state", "write", "settings:manage", "team:manage", "accounts:manage", "admins:manage",
+                        "ads:leads", "ads:manage", "instagram:publish"}),
 }
 
 ROLE_RANK: dict[Role, int] = {"Viewer": 0, "Editor": 1, "Admin": 2, "Owner": 3}

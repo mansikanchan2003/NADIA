@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, setCsrfToken, UNAUTHORIZED_EVENT } from '@/lib/api/client';
 import { config } from '@/lib/config';
+import { msg } from '@/i18n/I18nContext';
 import { clearQueryCache } from '@/hooks/useQuery';
 import { authService } from '@/services/auth';
 import { sessionUser, sessionWorkspace } from '@/services/workspace';
@@ -28,6 +29,7 @@ interface AuthValue {
   acceptInvitation: (token: string, password: string, name?: string) => Promise<AuthMe>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** English source text (msg-marked) or a server message: render it with t(expiredReason). */
   expiredReason: string | null;
 }
 
@@ -63,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       adopt(await authService.me());
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) signOutLocally('anonymous');
-      else signOutLocally('anonymous', err instanceof Error ? err.message : 'Could not verify your session.');
+      else signOutLocally('anonymous', err instanceof Error ? err.message : msg('Could not check your session.'));
     }
   }, [adopt, isApi, signOutLocally]);
 
@@ -78,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (statusRef.current !== 'authenticated') return;
       const detail = (event as CustomEvent<{ message?: string }>).detail;
       statusRef.current = 'expired';
-      signOutLocally('expired', detail?.message ?? 'Your session ended. Please sign in again.');
+      signOutLocally('expired', detail?.message ?? msg('Your session ended. Please sign in again.'));
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
@@ -108,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     status,
     me,
     displayName: me?.user.name ?? sessionUser.name,
-    displayRole: me ? `${me.member.role} · ${me.role}` : sessionUser.role,
+    displayRole: me ? me.member.role : sessionUser.role,
     workspaceName: me?.workspace.name ?? sessionWorkspace.name,
     can: (permission) => status === 'demo' || !!me?.permissions.includes(permission),
     login,

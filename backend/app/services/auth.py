@@ -10,7 +10,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -32,7 +32,7 @@ from app.models import AuthSession, Invitation, TeamMember, User, Workspace
 from .common import utcnow
 from .permissions import has_permission
 
-logger = logging.getLogger("instaboard.auth")
+logger = logging.getLogger("socialboard.auth")
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 INVALID_CREDENTIALS = "Invalid email or password."
@@ -89,8 +89,6 @@ def _active_membership(db: Session, user_id: str, workspace_id: str | None = Non
 
 
 def find_user_by_email(db: Session, email: str) -> User | None:
-    from sqlalchemy import func
-
     return db.scalar(select(User).where(func.lower(User.email) == email.strip().lower()))
 
 
@@ -173,6 +171,9 @@ def login(db: Session, settings: Settings, limiter: RateLimiter, *, email: str, 
     if limiter.count(failure_key, window_seconds=settings.login_window_seconds) >= settings.login_attempts_per_window:
         raise RateLimitedError(settings.login_window_seconds)
 
+    if not settings.email_domain_allowed(email_key):
+        raise ForbiddenError(domain_message(settings, "sign in"))
+
     user = find_user_by_email(db, email_key)
     if not verify_password(user.password_hash if user else None, password) or user is None or not user.is_active:
         limiter.hit(failure_key, limit=10**9, window_seconds=settings.login_window_seconds)
@@ -180,6 +181,8 @@ def login(db: Session, settings: Settings, limiter: RateLimiter, *, email: str, 
         raise AuthError(INVALID_CREDENTIALS, details=None)
 
     membership = _active_membership(db, user.id)
+    if membership is None and db.scalar(select(TeamMember.id).where(TeamMember.user_id == user.id, TeamMember.status == "pending").limit(1)):
+        raise ForbiddenError("Your sign-up request is waiting for approval by a workspace owner or admin.")
     if membership is None:
         raise ForbiddenError("This account is not an active member of any workspace. Ask a workspace admin for an invitation.")
     limiter.reset(failure_key)
@@ -270,6 +273,8 @@ def accept_invitation(db: Session, settings: Settings, limiter: RateLimiter, *, 
     if not allowed:
         raise RateLimitedError(retry)
     invitation = _valid_invitation(db, token)
+    if not settings.email_domain_allowed(invitation.email):
+        raise ForbiddenError(domain_message(settings, "join"))
     member = db.get(TeamMember, invitation.member_id)
     if member is None or member.workspace_id != invitation.workspace_id:
         raise NotFoundError("Invitation", "token")
@@ -325,6 +330,57 @@ def provision_owner(db: Session, *, workspace_id: str, email: str, name: str, pa
     member.user_id, member.email, member.status, member.access = user.id, email, "active", "Owner"
     db.flush()
     return user, member
+
+
+def domain_message(settings: Settings, action: str) -> str:
+    domains = " or ".join(f"@{d}" for d in settings.allowed_email_domains)
+    return f"Only {domains} email addresses can {action}."
+
+
+def signup_workspace(db: Session, settings: Settings) -> Workspace | None:
+    if settings.signup_workspace_id:
+        return db.get(Workspace, settings.signup_workspace_id)
+    workspaces = db.scalars(select(Workspace).limit(2)).all()
+    return workspaces[0] if len(workspaces) == 1 else None
+
+
+def signup(db: Session, settings: Settings, limiter: RateLimiter, *, name: str, email: str, password: str, ip: str | None) -> TeamMember | None:
+    """Self sign-up: creates the account plus a *pending* Viewer membership that an Owner/Admin must approve.
+
+    Returns None (and changes nothing) when the email already has an account or a membership, so the response
+    never reveals which addresses are registered.
+    """
+    allowed, retry = limiter.hit(f"auth-ip:{ip}", limit=settings.auth_requests_per_minute_per_ip, window_seconds=60)
+    if not allowed:
+        raise RateLimitedError(retry)
+    if not settings.signup_enabled:
+        raise ForbiddenError("Self sign-up is disabled. Ask a workspace owner or admin for an invitation.")
+    email_key = email.strip().lower()
+    if not settings.email_domain_allowed(email_key):
+        raise ForbiddenError(domain_message(settings, "sign up"))
+    display_name = " ".join(name.split())
+    if not display_name:
+        raise UnprocessableError("Enter your name.", details={"field": "name"})
+    problems = password_problems(password, min_length=settings.min_password_length, email=email_key, name=display_name)
+    if problems:
+        raise UnprocessableError(problems[0], details={"field": "password", "problems": problems})
+    workspace = signup_workspace(db, settings)
+    if workspace is None:
+        raise ForbiddenError("Self sign-up is not configured for this deployment. Ask a workspace owner or admin for an invitation.")
+    bind_workspace(db, workspace.id)
+    password_hash = hash_password(password)  # before the existence check, so timing does not reveal registered emails
+    if find_user_by_email(db, email_key) or db.scalar(select(TeamMember.id).where(TeamMember.email == email_key).limit(1)):
+        return None
+    user = User(id=f"usr_{secrets.token_hex(8)}", email=email_key, name=display_name, password_hash=password_hash,
+                password_changed_at=utcnow())
+    db.add(user)
+    db.flush()
+    position = (db.scalar(select(func.max(TeamMember.position))) or 0) + 1
+    member = TeamMember(id=f"mem_{secrets.token_hex(6)}", workspace_id=workspace.id, user_id=user.id, name=display_name, email=email_key,
+                        role="Requested access", access="Viewer", status="pending", last_active_label="Awaiting approval", position=position)
+    db.add(member)
+    db.flush()
+    return member
 
 
 def ensure_rate_limit_ok(limiter: RateLimiter, settings: Settings, ip: str | None) -> None:

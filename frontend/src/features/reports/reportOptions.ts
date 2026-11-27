@@ -1,66 +1,67 @@
+import { msg } from '@/i18n/I18nContext';
 import type { ReportConfig, ReportFormat, ReportMetricKey, ReportSchedule, ReportSectionKey, ReportStatus, ReportType } from '@/types/reports';
 
-/** Static UI copy / option lists for the Reports screens (labels, not domain records). */
+/** Static UI copy / option lists for the Reports screens. Labels are English source text (msg-marked): translate with t() where rendered. */
 
 export const reportTypeOptions: Array<{ value: ReportType; label: string; short: string }> = [
-  { value: 'campaign_performance', label: 'Campaign Performance', short: 'Campaign Performance' },
-  { value: 'content_reel', label: 'Content & Reel', short: 'Content and Reel' },
-  { value: 'audience', label: 'Audience Insights', short: 'Audience Insights' },
-  { value: 'comments_sentiment', label: 'Comments & Sentiment', short: 'Comments and Sentiment' },
-  { value: 'lead_generation', label: 'Lead Generation', short: 'Lead Generation' },
-  { value: 'executive_summary', label: 'Executive Summary', short: 'Executive Summary' },
+  { value: 'campaign_performance', label: msg('Campaign results'), short: msg('Campaign results') },
+  { value: 'content_reel', label: msg('Posts and Reels'), short: msg('Posts and Reels') },
+  { value: 'audience', label: msg('Audience'), short: msg('Audience') },
+  { value: 'comments_sentiment', label: msg('Comments'), short: msg('Comments') },
+  { value: 'lead_generation', label: msg('Leads'), short: msg('Leads') },
+  { value: 'executive_summary', label: msg('Summary'), short: msg('Summary') },
 ];
 
 export const reportTypeLabel = (t: ReportType) => reportTypeOptions.find((o) => o.value === t)!.short;
 
 export const reportStatusMeta: Record<ReportStatus, { label: string; filterLabel: string }> = {
-  ready: { label: 'Ready', filterLabel: 'Ready' },
-  ready_demo: { label: 'Ready (demo)', filterLabel: 'Ready (demo)' },
-  generating: { label: 'Generating', filterLabel: 'Generating' },
-  scheduled: { label: 'Scheduled', filterLabel: 'Scheduled' },
-  failed: { label: 'Failed', filterLabel: 'Failed' },
-  archived: { label: 'Archived', filterLabel: 'Archived' },
+  ready: { label: msg('Ready'), filterLabel: msg('Ready') },
+  ready_demo: { label: msg('Ready (sample)'), filterLabel: msg('Ready (sample)') },
+  generating: { label: msg('Creating'), filterLabel: msg('Creating') },
+  scheduled: { label: msg('Scheduled'), filterLabel: msg('Scheduled') },
+  failed: { label: msg('Failed'), filterLabel: msg('Failed') },
+  archived: { label: msg('Archived'), filterLabel: msg('Archived') },
 };
 
 export const metricOptions: Array<{ value: ReportMetricKey; label: string }> = [
-  { value: 'views', label: 'Views & Impressions' },
-  { value: 'reach', label: 'Reach' },
-  { value: 'engagement', label: 'Engagement Rate' },
-  { value: 'watchTime', label: 'Watch Time' },
-  { value: 'comments', label: 'Comments & Sentiment' },
-  { value: 'leads', label: 'Leads & CPL' },
+  { value: 'views', label: msg('Views') },
+  { value: 'reach', label: msg('People reached') },
+  { value: 'engagement', label: msg('Engagement') },
+  { value: 'watchTime', label: msg('Watch time') },
+  { value: 'comments', label: msg('Comments') },
+  { value: 'leads', label: msg('Leads and cost per lead') },
 ];
 
 export const sectionOptions: Array<{ value: ReportSectionKey; label: string }> = [
-  { value: 'summary', label: 'Executive summary (AI)' },
-  { value: 'kpis', label: 'KPI overview' },
-  { value: 'timeline', label: 'Timeline vs baseline' },
-  { value: 'formats', label: 'Creative format efficiency' },
-  { value: 'campaigns', label: 'Campaign breakdown table' },
-  { value: 'creatives', label: 'Top creatives & retention' },
-  { value: 'audience', label: 'Audience & geography' },
-  { value: 'recommendations', label: 'AI recommendations' },
+  { value: 'summary', label: msg('AI summary') },
+  { value: 'kpis', label: msg('Key numbers') },
+  { value: 'timeline', label: msg('Trend vs last month') },
+  { value: 'formats', label: msg('Best post types') },
+  { value: 'campaigns', label: msg('Campaign table') },
+  { value: 'creatives', label: msg('Top posts') },
+  { value: 'audience', label: msg('Audience and places') },
+  { value: 'recommendations', label: msg('AI tips') },
 ];
 
 export const formatOptions: Array<{ value: ReportFormat; label: string }> = [
-  { value: 'pdf', label: 'PDF Executive Deck' },
-  { value: 'csv', label: 'CSV Raw Analytics Data' },
+  { value: 'pdf', label: msg('PDF summary') },
+  { value: 'csv', label: msg('CSV data file') },
 ];
 
 export const scheduleOptions: Array<{ value: ReportSchedule; label: string }> = [
-  { value: 'none', label: 'One-time (generate now)' },
-  { value: 'weekly', label: 'Weekly · Mondays 09:00 AM IST' },
-  { value: 'monthly', label: 'Monthly · 1st, 09:00 AM IST' },
+  { value: 'none', label: msg('Once (create now)') },
+  { value: 'weekly', label: msg('Every Monday, 9:00 AM IST') },
+  { value: 'monthly', label: msg('Monthly on the 1st, 9:00 AM IST') },
 ];
 
 /** Demo reporting window: Oct 1–31, 2024. */
 export const DEMO_WINDOW = { start: '2024-10-01', end: '2024-10-31' } as const;
 
 export const datePresets: Array<{ value: string; label: string; period?: ReportConfig['period'] }> = [
-  { value: 'oct', label: 'Oct 01 - Oct 31, 2024', period: { start: '2024-10-01', end: '2024-10-31' } },
-  { value: 'last7', label: 'Last 7 Days (Oct 25 - Oct 31)', period: { start: '2024-10-25', end: '2024-10-31' } },
-  { value: 'first-half', label: 'First Half (Oct 01 - Oct 15)', period: { start: '2024-10-01', end: '2024-10-15' } },
-  { value: 'custom', label: 'Custom Date Window...' },
+  { value: 'oct', label: msg('Oct 1 – Oct 31, 2024'), period: { start: '2024-10-01', end: '2024-10-31' } },
+  { value: 'last7', label: msg('Last 7 days (Oct 25 – 31)'), period: { start: '2024-10-25', end: '2024-10-31' } },
+  { value: 'first-half', label: msg('First half (Oct 1 – 15)'), period: { start: '2024-10-01', end: '2024-10-15' } },
+  { value: 'custom', label: msg('Custom dates…') },
 ];
 
 export const defaultSections: Record<ReportType, ReportSectionKey[]> = {

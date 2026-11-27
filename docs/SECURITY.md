@@ -1,4 +1,4 @@
-# InstaBoard security notes
+# SocialBoard security notes
 
 This document describes the security controls that exist and how they were verified. It is **not** a compliance certification: no SOC 2, ISO 27001 or GDPR assessment has been performed.
 
@@ -8,7 +8,7 @@ This document describes the security controls that exist and how they were verif
 | --- | --- | --- |
 | Authentication | Argon2id password hashes, generic login errors, rate limits shared through Redis when configured, server-side sessions (HttpOnly, Secure in production, SameSite=Lax) with idle and absolute expiry, and revocation. | `test_auth.py`, `test_hardening.py` |
 | CSRF | Session-bound `X-CSRF-Token` on every unsafe method, plus an `Origin` allowlist. | `test_auth.py`, production smoke test |
-| Authorization | Every `/api/v1` operation requires a session, except 7 public, self-protecting ones. Role permissions are checked per route. | `test_rbac.py`: walks all 115 operations from the OpenAPI schema |
+| Authorization | Every `/api/v1` operation requires a session, except 8 public, self-protecting ones (incl. rate-limited, domain-restricted sign-up). Role permissions are checked per route. | `test_rbac.py`: walks all 118 operations from the OpenAPI schema |
 | Tenant isolation | An ORM-level workspace filter applies to every query, plus a write guard. Objects from another workspace return 404. | `test_isolation.py`, `test_instagram.py`, `test_sync_jobs.py`, `test_ai.py` |
 | Provisioning | No public registration. The first owner is created with the `create_owner` CLI; everyone else joins through single-use, expiring invitation links. | `test_auth.py` |
 | Instagram OAuth | Single-use, session-bound `state` (only its hash is stored). Redirects go only to `FRONTEND_URL`. The code exchange happens server-side. Tokens are Fernet-encrypted at rest and never returned or logged. | `test_instagram.py` |

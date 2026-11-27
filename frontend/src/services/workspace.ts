@@ -80,6 +80,22 @@ export const workspaceService = {
       { method: 'patch', path: `/workspace/members/${id}`, body: { access } },
     ),
 
+  approveMember: (id: string) =>
+    mutateSource(
+      () => {
+        const member = findMember(id);
+        if (member.status !== 'pending') throw new Error('Only pending sign-up requests can be approved.');
+        member.status = 'active';
+        member.role = 'Team member';
+        member.lastActive = 'Never signed in';
+        logTeamEvent('Sign-up Approved', `Approved ${member.name} (${member.email}) as ${member.access}.`, member, {
+          diff: [{ field: 'Membership', before: 'pending', after: 'active' }],
+        });
+        return member;
+      },
+      { method: 'post', path: `/workspace/members/${id}/approve` },
+    ),
+
   removeMember: (id: string) =>
     mutateSource(
       () => {
@@ -87,8 +103,12 @@ export const workspaceService = {
         if (member.access === 'Owner') throw new Error('The workspace owner cannot be removed.');
         teamStore.splice(teamStore.indexOf(member), 1);
         logTeamEvent(
-          member.status === 'invited' ? 'Invitation Revoked' : 'Member Removed',
-          member.status === 'invited' ? `Revoked the pending invitation for ${member.email}.` : `Removed ${member.name} from the workspace.`,
+          member.status === 'pending' ? 'Sign-up Declined' : member.status === 'invited' ? 'Invitation Revoked' : 'Member Removed',
+          member.status === 'pending'
+            ? `Declined the sign-up request from ${member.email}.`
+            : member.status === 'invited'
+              ? `Revoked the pending invitation for ${member.email}.`
+              : `Removed ${member.name} from the workspace.`,
           member,
         );
         return { id };

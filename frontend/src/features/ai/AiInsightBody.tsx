@@ -1,72 +1,91 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
-import { Notice } from '@/components/ui/Misc';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { useT } from '@/i18n/I18nContext';
 import type { Insight, InsightStatus } from '@/types/insights';
 import { AiGeneratedBadge, EvidenceTable, QualityPill, qualityMeta } from './AiWidgets';
 
-/** Detail view for an AI-generated insight: claim → evidence (with definitions/periods) → suggestion → provenance. */
+const card = 'bg-surface-card border border-border-strong rounded-xl shadow-card p-5';
+const title = 'font-heading text-[1.0625rem] font-semibold text-text-primary';
+
+/** Detail view for an AI-generated insight: claim → evidence (with definitions/periods) → suggestion → details. */
 export function AiInsightBody({ insight, onStatus, busy }: { insight: Insight; onStatus: (s: InsightStatus) => void; busy: boolean }) {
+  const t = useT();
   const ai = insight.ai!;
   const expired = new Date(ai.expiresAt).getTime() < Date.now();
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div className="lg:col-span-8 space-y-5 min-w-0">
-        <section className="bg-surface-card border border-border-strong rounded-lg p-5 space-y-3">
+      <div className="lg:col-span-8 space-y-6 min-w-0">
+        <section className={`${card} space-y-4`}>
           <div className="flex items-center gap-2 flex-wrap">
             <AiGeneratedBadge ai={ai} />
             <QualityPill quality={ai.evidenceQuality} />
-            {expired && <span className="text-[11px] text-text-tertiary">Review window ended {new Date(ai.expiresAt).toLocaleDateString()}</span>}
+            {expired && <span className="text-[0.6875rem] text-text-tertiary">{t('Review window ended {date}', { date: new Date(ai.expiresAt).toLocaleDateString() })}</span>}
           </div>
           <p className="text-body-md text-text-primary">{ai.summary}</p>
           <div>
-            <h3 className="text-label-sm font-bold text-text-secondary uppercase tracking-wide mb-1">Observation</h3>
+            <h3 className="text-body-sm font-semibold text-text-secondary mb-1">{t('What we saw')}</h3>
             <p className="text-body-sm text-text-primary">{insight.observed}</p>
           </div>
           <div>
-            <h3 className="text-label-sm font-bold text-text-secondary uppercase tracking-wide mb-1">Why it may matter</h3>
+            <h3 className="text-body-sm font-semibold text-text-secondary mb-1 flex items-center gap-1.5">
+              {t('Why it may matter')}
+              <InfoTip text={t('Things that happen together are not proof that one causes the other.')} />
+            </h3>
             <p className="text-body-sm text-text-primary">{ai.explanation}</p>
-            <p className="text-[11px] text-text-tertiary mt-1">Associations in the data are not proof of cause and effect.</p>
           </div>
         </section>
 
-        <section className="bg-surface-card border border-border-strong rounded-lg p-5">
-          <h2 className="font-headline-sm text-headline-sm font-bold text-text-primary mb-1">Evidence</h2>
-          <p className="text-[12px] text-text-tertiary mb-3">
-            Every number in this insight was checked against these database figures before it was saved ({ai.period.start} → {ai.period.end}).
-          </p>
+        <section className={card}>
+          <div className="flex items-center gap-1.5 mb-1">
+            <h2 className={title}>{t('Evidence')}</h2>
+            <InfoTip text={`${t(qualityMeta[ai.evidenceQuality].help)} ${t('Evidence quality is about the data, not the chance that the suggestion is right.')}`} />
+          </div>
+          <p className="text-body-sm text-text-secondary mb-3">{t('Every number was checked against these figures before saving.')}</p>
           <EvidenceTable evidence={ai.evidence} />
-          <p className="text-[11px] text-text-tertiary mt-2">{qualityMeta[ai.evidenceQuality].help} Evidence quality describes the data, not a probability that the suggestion is right.</p>
         </section>
       </div>
 
-      <aside className="lg:col-span-4 space-y-4">
-        <section className="bg-ai-subtle border border-ai-border rounded-lg p-4">
-          <h2 className="text-label-sm font-bold text-ai-accent uppercase tracking-wide flex items-center gap-1 mb-2">
-            <Icon name="lightbulb" className="text-[16px]" /> Suggested next action
+      <div role="complementary" className="lg:col-span-4 space-y-4">
+        <section className="bg-ai-subtle border border-ai-border rounded-xl p-5">
+          <h2 className="text-body-sm font-semibold text-ai-accent flex items-center gap-1.5 mb-2">
+            <Icon name="lightbulb" className="text-[1rem]" /> {t('Suggested next step')}
           </h2>
           <p className="text-body-sm text-text-primary">{ai.recommendedAction}</p>
-          <p className="text-[11px] text-text-tertiary mt-2">An AI suggestion for a person to review — nothing has been changed in your campaigns or on Instagram.</p>
+          <p className="text-[0.6875rem] text-text-tertiary mt-2">{t('Only a suggestion: nothing has been changed in your campaigns or on Instagram.')}</p>
           <div className="flex flex-wrap gap-2 mt-3">
-            <Button size="sm" icon="bookmark" onClick={() => onStatus('saved')} disabled={busy || insight.status === 'saved'}>Save</Button>
-            <Button size="sm" variant="primary" icon="task_alt" onClick={() => onStatus('completed')} disabled={busy || insight.status === 'completed'}>Mark action completed</Button>
-            <Button size="sm" variant="ghost" icon="visibility_off" onClick={() => onStatus('dismissed')} disabled={busy || insight.status === 'dismissed'}>Dismiss</Button>
+            <Button size="sm" icon="bookmark" onClick={() => onStatus('saved')} disabled={busy || insight.status === 'saved'}>
+              {t('Save')}
+            </Button>
+            <Button size="sm" variant="primary" icon="task_alt" onClick={() => onStatus('completed')} disabled={busy || insight.status === 'completed'}>
+              {t('Mark action completed')}
+            </Button>
+            <Button size="sm" variant="ghost" icon="visibility_off" onClick={() => onStatus('dismissed')} disabled={busy || insight.status === 'dismissed'}>
+              {t('Dismiss')}
+            </Button>
           </div>
           {insight.primaryLink && (
-            <Link to={insight.primaryLink.to} className="inline-block mt-3 text-label-sm text-primary font-semibold hover:underline">{insight.primaryLink.label} →</Link>
+            <Link to={insight.primaryLink.to} className="inline-block mt-3 text-label-sm text-primary font-semibold hover:underline">
+              {insight.primaryLink.label} →
+            </Link>
           )}
         </section>
-        <section className="bg-surface-card border border-border-strong rounded-lg p-4 text-[12px] space-y-1">
-          <h2 className="text-label-sm font-bold text-text-secondary uppercase tracking-wide mb-1">Provenance</h2>
-          <p>Generated {new Date(ai.generatedAt).toLocaleString()} by {ai.provider} · {ai.model}</p>
-          <p>Prompt version {ai.promptVersion}</p>
-          <p>Data sources: {ai.sources.join(', ')}</p>
-          <p>Review by {new Date(ai.expiresAt).toLocaleDateString()}</p>
+        <section className={`${card} text-[0.75rem] text-text-secondary space-y-1`}>
+          <h2 className="text-body-sm font-semibold text-text-primary mb-1">{t('Details')}</h2>
+          <p>{t('Made {date} by {provider} · {model}', { date: new Date(ai.generatedAt).toLocaleString(), provider: ai.provider, model: ai.model })}</p>
+          <p>{t('Prompt version {version}', { version: ai.promptVersion })}</p>
+          <p>{t('Data used: {sources}', { sources: ai.sources.join(', ') })}</p>
+          <p>{t('Review by {date}', { date: new Date(ai.expiresAt).toLocaleDateString() })}</p>
         </section>
         {ai.sources.includes('demo_dataset') && (
-          <Notice tone="demo" title="Based on the demo dataset">The cited figures come from the bundled demonstration records stored in the database, not from live Instagram data.</Notice>
+          <p className="flex items-center gap-1.5 text-body-sm text-text-secondary">
+            <Icon name="science" className="text-[1rem] text-text-tertiary" />
+            {t('Based on sample data')}
+            <InfoTip text={t('These numbers come from the sample records in the database, not from live Instagram data.')} />
+          </p>
         )}
-      </aside>
+      </div>
     </div>
   );
 }

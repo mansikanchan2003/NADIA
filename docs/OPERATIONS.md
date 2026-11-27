@@ -1,4 +1,4 @@
-# InstaBoard operations runbook
+# SocialBoard operations runbook
 
 This covers the production Compose deployment (`docker-compose.prod.yml`). For local development, see the root README.
 
@@ -10,7 +10,7 @@ This covers the production Compose deployment (`docker-compose.prod.yml`). For l
                                ┌──────────▼──────────┐   published port (127.0.0.1:8080 by default)
                                │ web  (nginx, :8080) │   static React build + /api reverse proxy
                                └──────────┬──────────┘
-            private network "instaboard-prod_private" — nothing below is published
+            private network "socialboard-prod_private" — nothing below is published
           ┌───────────────┬───────────────┼────────────────┬───────────────┐
    ┌──────▼─────┐  ┌──────▼─────┐  ┌──────▼──────┐  ┌──────▼─────┐  ┌──────▼────┐
    │ api (:8000)│  │ worker     │  │ beat (1×)   │  │ db (PG 17) │  │ redis 7.4 │
@@ -28,8 +28,8 @@ This covers the production Compose deployment (`docker-compose.prod.yml`). For l
 
 **Compose project names:**
 
-- The production stack is project **`instaboard-prod`**, and its containers are named `instaboard-prod-<service>-1`.
-- The development `docker-compose.yml` is project `instaboard`.
+- The production stack is project **`socialboard-prod`**, and its containers are named `socialboard-prod-<service>-1`.
+- The development `docker-compose.yml` is project `socialboard`.
 - They must stay distinct: two projects with the same name and service names replace each other's containers.
 
 ## First deployment (staging or production)
@@ -72,9 +72,9 @@ docker compose -f docker-compose.prod.yml --env-file deploy/.env.production exec
 
 | Command | Purpose |
 | --- | --- |
-| `deploy/backup.sh` | `pg_dump` custom format → `backups/instaboard-<UTC>.dump` plus `.sha256`, with a table-of-contents check. |
-| `deploy/restore.sh FILE` | Restores into **`instaboard_restore_check`**, a separate database, and prints verification counts. |
-| `deploy/restore.sh FILE --target-db instaboard --overwrite-live` | Replaces the live database. Asks you to type its name. Stop api, worker and beat first. |
+| `deploy/backup.sh` | `pg_dump` custom format → `backups/socialboard-<UTC>.dump` plus `.sha256`, with a table-of-contents check. |
+| `deploy/restore.sh FILE` | Restores into **`socialboard_restore_check`**, a separate database, and prints verification counts. |
+| `deploy/restore.sh FILE --target-db socialboard --overwrite-live` | Replaces the live database. Asks you to type its name. Stop api, worker and beat first. |
 
 **Verified locally on 2026-10-11:**
 
@@ -141,7 +141,7 @@ Keep `deploy/.env.production` out of git (it is ignored) and readable only by th
 ## AI provider operations
 
 - **Disabled by default.** Set `AI_PROVIDER`, `AI_MODEL` and `AI_API_KEY` in the env file to enable it.
-- **Usage limits:** `AI_MONTHLY_TOKEN_LIMIT` and `AI_DAILY_REQUEST_LIMIT` are **InstaBoard-side** checks, not provider spending caps. Also set a hard budget in the provider console.
+- **Usage limits:** `AI_MONTHLY_TOKEN_LIMIT` and `AI_DAILY_REQUEST_LIMIT` are **SocialBoard-side** checks, not provider spending caps. Also set a hard budget in the provider console.
 - **Provider outages:** they surface as `retrying` or `failed` AI jobs with categories such as `rate_limited`, `provider_unavailable` or `provider_auth`. Deterministic analytics keep working.
 
 ## Incident troubleshooting

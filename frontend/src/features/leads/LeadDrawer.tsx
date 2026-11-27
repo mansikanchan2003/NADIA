@@ -7,24 +7,28 @@ import { AiBadge, LeadStatusBadge, leadStatusLabel } from '@/components/ui/Badge
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Controls';
 import { Icon } from '@/components/ui/Icon';
-import { Avatar, Notice } from '@/components/ui/Misc';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { Avatar } from '@/components/ui/Misc';
 import { Drawer } from '@/components/ui/Overlay';
 import { EmptyState, Skeleton } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { useMutation } from '@/hooks/useMutation';
+import { msg, useT } from '@/i18n/I18nContext';
 import { cn } from '@/lib/format';
 import { leadService } from '@/services/leads';
 import type { LeadStatus } from '@/types/domain';
+import { LeadQualification } from './LeadQualification';
 import { leadSourceLabel, leadStatuses, suggestedReply, type LeadRow } from './leadUtils';
 
 const quickStatuses: Array<{ status: LeadStatus; className: string }> = [
-  { status: 'contacted', className: 'bg-surface-canvas hover:bg-slate-200 border-border-strong font-semibold' },
-  { status: 'qualified', className: 'bg-surface-canvas hover:bg-slate-200 border-border-strong font-semibold text-status-active' },
-  { status: 'converted', className: 'bg-amber-50 hover:bg-amber-100 border-amber-200 font-bold text-on-primary-container' },
+  { status: 'contacted', className: 'bg-surface-canvas hover:bg-slate-800 border-border-strong font-semibold' },
+  { status: 'qualified', className: 'bg-surface-canvas hover:bg-slate-800 border-border-strong font-semibold text-status-active' },
+  { status: 'converted', className: 'bg-amber-900/40 hover:bg-amber-900/40 border-amber-800 font-bold text-amber-300' },
 ];
 
 /** Lead Detail drawer (leadDrawer in the export). */
 export function LeadDrawer({ open, leadId, lead, loading, onClose }: { open: boolean; leadId: string | null; lead: LeadRow | undefined; loading: boolean; onClose: () => void }) {
+  const t = useT();
   return (
     <Drawer
       open={open}
@@ -33,7 +37,7 @@ export function LeadDrawer({ open, leadId, lead, loading, onClose }: { open: boo
       title={
         <span className="flex items-center gap-2">
           <Icon name="contact_page" className="text-primary-container" />
-          Lead Detail
+          {t('Lead')}
         </span>
       }
     >
@@ -46,13 +50,14 @@ export function LeadDrawer({ open, leadId, lead, loading, onClose }: { open: boo
       ) : lead ? (
         <LeadDetail key={lead.id} lead={lead} onClose={onClose} />
       ) : (
-        <EmptyState icon="person_search" title="Lead not found" description={`No lead with id "${leadId ?? ''}" exists in the demo dataset.`} />
+        <EmptyState icon="person_search" title={t('Lead not found')} description={t('No lead with id "{id}" was found.', { id: leadId ?? '' })} />
       )}
     </Drawer>
   );
 }
 
 function LeadDetail({ lead, onClose }: { lead: LeadRow; onClose: () => void }) {
+  const t = useT();
   const toast = useToast();
   const notesId = useId();
   const savedNotes = lead.notes ?? '';
@@ -62,8 +67,12 @@ function LeadDetail({ lead, onClose }: { lead: LeadRow; onClose: () => void }) {
 
   const update = useMutation((status: LeadStatus) => leadService.updateStatus(lead.id, status), {
     invalidate: ['leads'],
-    onSuccess: (l) => toast({ title: `Lead status updated to: ${leadStatusLabel(l.status)}`, description: modeText('Saved in the demo data store for this session.', 'Saved to the InstaBoard database.') }),
-    onError: (e) => toast({ tone: 'error', title: 'Could not update status', description: e.message }),
+    onSuccess: (l) =>
+      toast({
+        title: t('Status changed to {status}', { status: t(leadStatusLabel(l.status)) }),
+        description: modeText(t('Saved for this browser session (sample data).'), t('Saved.')),
+      }),
+    onError: (e) => toast({ tone: 'error', title: t('Could not change status'), description: e.message }),
   });
 
   const setStatus = async (status: LeadStatus) => {
@@ -76,15 +85,15 @@ function LeadDetail({ lead, onClose }: { lead: LeadRow; onClose: () => void }) {
   const copyReply = async () => {
     try {
       await navigator.clipboard.writeText(reply);
-      toast({ title: 'AI reply copied to clipboard', description: 'Paste it into Instagram to send — nothing is sent from InstaBoard.' });
+      toast({ title: t('Reply copied'), description: t('Paste it into Instagram to send it. SocialBoard sends nothing.') });
     } catch {
-      toast({ tone: 'error', title: 'Clipboard unavailable', description: 'Select the suggested reply text and copy it manually.' });
+      toast({ tone: 'error', title: t('Could not copy'), description: t('Select the reply and copy it by hand.') });
     }
   };
 
   const saveNotes = useMutation((text: string) => leadService.updateDetails(lead.id, { notes: text }), {
     invalidate: ['leads'],
-    onError: (e) => toast({ tone: 'error', title: 'Notes were not saved', description: e.message }),
+    onError: (e) => toast({ tone: 'error', title: t('Notes were not saved'), description: e.message }),
   });
 
   /** Saves notes (if changed) and closes only after the save succeeded; on error the drawer stays open with the text intact. */
@@ -93,8 +102,8 @@ function LeadDetail({ lead, onClose }: { lead: LeadRow; onClose: () => void }) {
     const saved = await saveNotes.mutate(notes);
     if (!saved) return;
     toast({
-      title: 'Outreach notes saved',
-      description: modeText('Kept in the demo store for this browser session — not synced to a CRM.', 'Saved to the InstaBoard database — not synced to a CRM.'),
+      title: t('Notes saved'),
+      description: modeText(t('Kept for this browser session (sample data).'), t('Saved in SocialBoard.')),
     });
     onClose();
   };
@@ -113,15 +122,15 @@ function LeadDetail({ lead, onClose }: { lead: LeadRow; onClose: () => void }) {
       </div>
 
       <dl className="p-3 rounded bg-surface-canvas border border-border-strong space-y-2">
-        <Row label="Pipeline Status:">
+        <Row label={t('Status')}>
           <LeadStatusBadge status={lead.status} />
         </Row>
-        <Row label="Attributed Campaign:">
+        <Row label={t('Campaign')}>
           <Link to={`/campaigns/${lead.campaignId}`} className="font-bold text-text-primary hover:underline text-right">
             {lead.campaignName}
           </Link>
         </Row>
-        <Row label="Attributed Source:">
+        <Row label={t('Post')}>
           {lead.contentId && lead.contentLabel ? (
             <Link to={`/content/${lead.contentId}`} className="font-medium text-text-primary hover:underline text-right">
               {lead.contentLabel}
@@ -130,41 +139,44 @@ function LeadDetail({ lead, onClose }: { lead: LeadRow; onClose: () => void }) {
             <span className="font-medium text-text-primary">—</span>
           )}
         </Row>
-        <Row label="Captured Via:">
-          <span className="font-medium text-text-primary">{leadSourceLabel(lead.source)}</span>
+        <Row label={t('Came from')}>
+          <span className="font-medium text-text-primary">{t(leadSourceLabel(lead.source))}</span>
         </Row>
-        <Row label="AI Lead Score:">
+        <Row label={t('Score')}>
           <span className="flex items-center gap-1.5">
             <span className="font-bold text-primary tnum">{lead.score}/100</span>
-            <AiBadge />
+            <AiBadge label={msg('AI')} />
           </span>
         </Row>
-        <Row label="Last Contact:">
+        <Row label={t('Last contact')}>
           <span className="font-medium text-text-primary">{lead.lastContact}</span>
         </Row>
       </dl>
 
+      <LeadQualification lead={lead} />
+
       <div>
-        <h4 className="font-bold text-text-primary mb-2">First Message</h4>
+        <h4 className="font-bold text-text-primary mb-2">{t('First message')}</h4>
         <p className="p-3 rounded bg-surface-canvas border border-border-strong text-text-primary font-medium italic">“{lead.firstMessage}”</p>
         {!isDemoMode && <div className="mt-3"><LeadAiSummaryPanel leadId={lead.id} /></div>}
       </div>
 
       <div className="p-3 rounded bg-ai-subtle border border-ai-border">
         <div className="flex items-center justify-between mb-1">
-          <span className="font-bold text-ai-accent text-[11px] flex items-center gap-1">
-            <Icon name="auto_awesome" className="text-[14px]" /> Suggested Quick Reply
+          <span className="font-bold text-ai-accent text-[0.6875rem] flex items-center gap-1">
+            <Icon name="auto_awesome" className="text-[0.875rem]" /> {t('Suggested reply')}
+            <InfoTip text={t('SocialBoard never sends messages. Copy the reply and send it from Instagram yourself.')} />
           </span>
           <button type="button" className="text-xs text-ai-accent hover:underline font-bold" onClick={copyReply}>
-            Copy
+            {t('Copy')}
           </button>
         </div>
-        <p className="text-text-primary text-xs bg-white p-2.5 rounded border border-indigo-100">{reply}</p>
+        <p className="text-text-primary text-xs bg-surface-card p-2.5 rounded border border-purple-800">{reply}</p>
       </div>
 
       <div>
         <label htmlFor={notesId} className="font-bold text-text-primary mb-2 block">
-          Internal Outreach Notes
+          {t('Notes')}
         </label>
         <textarea
           id={notesId}
@@ -172,13 +184,13 @@ function LeadDetail({ lead, onClose }: { lead: LeadRow; onClose: () => void }) {
           onChange={(e) => setNotes(e.target.value)}
           maxLength={5000}
           disabled={saveNotes.isPending}
-          className="w-full h-24 p-2.5 bg-surface-canvas border border-border-strong rounded text-xs text-text-primary focus:outline-none focus:border-border-focused"
-          placeholder="Add agent notes (e.g. called via WhatsApp, document requirements shared)..."
+          className="w-full h-24 p-2.5 bg-slate-950 border border-slate-700 rounded text-xs text-text-primary focus:outline-none focus:border-border-focused"
+                    placeholder={t('For example: called on WhatsApp, shared the document list')}
         />
       </div>
 
       <div>
-        <h4 className="font-bold text-text-primary mb-2">Update Pipeline Status</h4>
+        <h4 className="font-bold text-text-primary mb-2">{t('Change status')}</h4>
         <div className="grid grid-cols-3 gap-2">
           {quickStatuses.map((q) => {
             const current = lead.status === q.status;
@@ -191,32 +203,28 @@ function LeadDetail({ lead, onClose }: { lead: LeadRow; onClose: () => void }) {
                 onClick={() => setStatus(q.status)}
                 className={cn('p-2 rounded border text-center disabled:opacity-60 flex items-center justify-center gap-1', q.className, current && 'ring-2 ring-primary-container')}
               >
-                {pending === q.status && <Icon name="progress_activity" className="text-[14px] animate-spin" />}
-                {current && pending !== q.status && <Icon name="check" className="text-[14px]" />}
-                {leadStatusLabel(q.status)}
+                {pending === q.status && <Icon name="progress_activity" className="text-[0.875rem] animate-spin" />}
+                {current && pending !== q.status && <Icon name="check" className="text-[0.875rem]" />}
+                {t(leadStatusLabel(q.status))}
               </button>
             );
           })}
         </div>
         <label className="flex items-center justify-between gap-2 mt-2 text-text-secondary">
-          <span>Or set any status:</span>
-          <Select value={lead.status} disabled={update.isPending} onChange={(e) => setStatus(e.target.value as LeadStatus)} className="h-8 text-xs">
+          <span>{t('Or pick any status')}</span>
+          <Select aria-label={t('Status')} value={lead.status} disabled={update.isPending} onChange={(e) => setStatus(e.target.value as LeadStatus)} className="h-8 text-xs">
             {leadStatuses.map((s) => (
               <option key={s} value={s}>
-                {leadStatusLabel(s)}
+                {t(leadStatusLabel(s))}
               </option>
             ))}
           </Select>
         </label>
       </div>
 
-      <Notice tone="demo" title="Prototype: no messages are sent">
-        InstaBoard does not send Instagram DMs or WhatsApp messages. Copy the suggested reply and send it from the Instagram app yourself.
-      </Notice>
-
       <div className="mt-auto pt-4 border-t border-border-strong">
         <Button variant="dark" size="md" className="w-full" onClick={saveAndClose} loading={saveNotes.isPending} disabled={update.isPending}>
-          {saveNotes.isPending ? 'Saving…' : 'Save & Close'}
+          {saveNotes.isPending ? t('Saving…') : t('Save and close')}
         </Button>
       </div>
     </div>

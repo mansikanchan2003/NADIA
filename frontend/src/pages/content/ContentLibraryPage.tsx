@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { QueryState } from '@/components/ui/States';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useQuery } from '@/hooks/useQuery';
+import { useT } from '@/i18n/I18nContext';
 import { accountService } from '@/services/accounts';
 import { campaignService } from '@/services/campaigns';
 import { contentService } from '@/services/content';
@@ -16,7 +17,8 @@ import { PerformanceTrendsCard } from '@/features/content/library/PerformanceTre
 import { TopCreativesCard, type RankMetric } from '@/features/content/library/TopCreativesCard';
 
 export default function ContentLibraryPage() {
-  useDocumentTitle('Content Library');
+  const t = useT();
+  useDocumentTitle(t('Content'));
   const contentQ = useQuery('content:list', contentService.list);
   const campaignsQ = useQuery('campaigns:list', campaignService.list);
   const overviewQ = useQuery('accounts:overview', accountService.overview);
@@ -27,12 +29,12 @@ export default function ContentLibraryPage() {
   const assetsRef = useRef<HTMLElement>(null);
 
   const campaigns = campaignsQ.data;
-  const campaignName = (id: string | null) => campaigns?.find((c) => c.id === id)?.name ?? (id ?? 'Organic');
+  const campaignName = (id: string | null) => campaigns?.find((c) => c.id === id)?.name ?? (id ?? t('No campaign'));
 
   const { visible, counts } = useMemo(() => {
     const base = filterBySearchAndCampaign(contentQ.data ?? [], filters);
     const tally = { all: base.length } as Record<ContentType | 'all', number>;
-    contentTypeOrder.forEach((t) => (tally[t] = base.filter((i) => i.type === t).length));
+    contentTypeOrder.forEach((type) => (tally[type] = base.filter((i) => i.type === type).length));
     const typed = filters.type === 'all' ? base : base.filter((i) => i.type === filters.type);
     return { visible: sortItems(typed, sort, campaigns), counts: contentQ.data ? tally : undefined };
   }, [contentQ.data, filters, sort, campaigns]);
@@ -48,17 +50,14 @@ export default function ContentLibraryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4">
-        <LibraryHeader />
-        <LibraryFilterBar filters={filters} onFilters={setFilters} sort={sort} onSort={setSort} campaigns={campaigns} counts={counts} />
-      </div>
+      <LibraryHeader />
 
       <QueryState query={overviewQ} loading={<LibraryKpiSkeleton />}>
         {(overview) => <LibraryKpiStrip overview={overview} content={contentQ.data} />}
       </QueryState>
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <PerformanceTrendsCard trends={trendsQ} content={contentQ.data} />
+        <PerformanceTrendsCard trends={trendsQ} />
         <TopCreativesCard content={contentQ.data} status={contentQ.status} onViewAll={viewAllBy} />
       </section>
 
@@ -74,6 +73,7 @@ export default function ContentLibraryPage() {
           contentQ.refetch();
         }}
         campaignName={campaignName}
+        toolbar={<LibraryFilterBar filters={filters} onFilters={setFilters} sort={sort} onSort={setSort} campaigns={campaigns} counts={counts} />}
       />
     </div>
   );

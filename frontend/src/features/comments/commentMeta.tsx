@@ -1,43 +1,44 @@
 import { Fragment, type ReactNode } from 'react';
+import { msg } from '@/i18n/I18nContext';
 import { cn } from '@/lib/format';
 import type { CommentIntent, CommentSentiment, CommentStatus, InstagramComment, LeadPotential } from '@/types/comments';
 
-/** Display metadata for Comments Intelligence (labels + exported pill class strings). */
+/** Display metadata for the Comments page. Labels are English keys (msg) — translate with t(label) where shown. */
 
 export const sentimentMeta: Record<CommentSentiment, { label: string; pill: string; dot: string }> = {
-  positive: { label: 'Positive', pill: 'bg-status-active-subtle text-status-active', dot: 'bg-status-active' },
-  neutral: { label: 'Neutral', pill: 'bg-surface-card-subtle text-text-secondary', dot: 'bg-status-draft' },
-  negative: { label: 'Negative', pill: 'bg-error-container/40 text-error', dot: 'bg-error' },
+  positive: { label: msg('Positive'), pill: 'bg-status-active-subtle text-status-active', dot: 'bg-status-active' },
+  neutral: { label: msg('Neutral'), pill: 'bg-surface-card-subtle text-text-secondary', dot: 'bg-status-draft' },
+  negative: { label: msg('Negative'), pill: 'bg-error-container/40 text-error', dot: 'bg-error' },
 };
 
 export const intentMeta: Record<CommentIntent, { label: string; short: string; pill: string; dot: string }> = {
-  application: { label: 'Application / Purchase', short: 'Application', pill: 'bg-primary-container/20 text-on-primary-container font-bold', dot: 'bg-primary-container' },
-  eligibility: { label: 'Eligibility Question', short: 'Eligibility', pill: 'bg-ai-subtle text-ai-accent font-semibold', dot: 'bg-ai-accent' },
-  product: { label: 'Product Question', short: 'Product Question', pill: 'bg-surface-container-high text-text-primary font-semibold', dot: 'bg-tertiary' },
-  information: { label: 'General Question', short: 'Information', pill: 'bg-surface-container-high text-text-primary font-semibold', dot: 'bg-secondary' },
-  feedback: { label: 'Feedback', short: 'Feedback', pill: 'bg-surface-card-subtle text-text-secondary font-semibold', dot: 'bg-status-active' },
-  complaint: { label: 'Complaint', short: 'Complaint', pill: 'bg-error-container/40 text-error font-semibold', dot: 'bg-error' },
-  other: { label: 'Spam / Off-topic', short: 'Spam', pill: 'bg-surface-card-subtle text-text-tertiary font-semibold', dot: 'bg-text-tertiary' },
+  application: { label: msg('Wants to apply'), short: msg('Wants to apply'), pill: 'bg-primary-container/20 text-primary font-bold', dot: 'bg-primary-container' },
+  eligibility: { label: msg('Eligibility question'), short: msg('Eligibility'), pill: 'bg-ai-subtle text-ai-accent font-semibold', dot: 'bg-ai-accent' },
+  product: { label: msg('Product question'), short: msg('Product question'), pill: 'bg-surface-container-high text-text-primary font-semibold', dot: 'bg-tertiary' },
+  information: { label: msg('General question'), short: msg('Question'), pill: 'bg-surface-container-high text-text-primary font-semibold', dot: 'bg-secondary' },
+  feedback: { label: msg('Feedback'), short: msg('Feedback'), pill: 'bg-surface-card-subtle text-text-secondary font-semibold', dot: 'bg-status-active' },
+  complaint: { label: msg('Complaint'), short: msg('Complaint'), pill: 'bg-error-container/40 text-error font-semibold', dot: 'bg-error' },
+  other: { label: msg('Spam or off-topic'), short: msg('Spam'), pill: 'bg-surface-card-subtle text-text-tertiary font-semibold', dot: 'bg-text-tertiary' },
 };
 
 export const potentialMeta: Record<LeadPotential, { label: string; pill: string }> = {
-  high: { label: 'High', pill: 'bg-primary-container text-on-primary-container font-bold' },
-  medium: { label: 'Medium', pill: 'bg-surface-container-high text-text-primary font-semibold' },
-  low: { label: 'Low', pill: 'bg-surface-card-subtle text-text-secondary' },
+  high: { label: msg('High'), pill: 'bg-primary-container text-on-primary-container font-bold' },
+  medium: { label: msg('Medium'), pill: 'bg-surface-container-high text-text-primary font-semibold' },
+  low: { label: msg('Low'), pill: 'bg-surface-card-subtle text-text-secondary' },
 };
 
 export const statusMeta: Record<CommentStatus, { label: string; pill: string }> = {
-  needs_response: { label: 'Needs Response', pill: 'bg-error-container/40 text-error font-bold' },
-  reviewed: { label: 'Reviewed', pill: 'bg-surface-card-subtle text-text-secondary border border-border-strong font-semibold' },
-  responded: { label: 'Responded', pill: 'bg-status-active-subtle text-status-active font-semibold' },
-  resolved: { label: 'Resolved', pill: 'bg-status-completed-subtle text-status-completed font-semibold' },
-  lead_created: { label: 'Lead Created', pill: 'bg-ai-subtle border border-ai-border text-ai-accent font-bold' },
-  archived: { label: 'Archived', pill: 'bg-surface-card-subtle text-text-tertiary font-semibold' },
+  needs_response: { label: msg('Needs a reply'), pill: 'bg-error-container/40 text-error font-bold' },
+  reviewed: { label: msg('Reviewed'), pill: 'bg-surface-card-subtle text-text-secondary border border-border-strong font-semibold' },
+  responded: { label: msg('Replied'), pill: 'bg-status-active-subtle text-status-active font-semibold' },
+  resolved: { label: msg('Resolved'), pill: 'bg-status-completed-subtle text-status-completed font-semibold' },
+  lead_created: { label: msg('Lead created'), pill: 'bg-ai-subtle border border-ai-border text-ai-accent font-bold' },
+  archived: { label: msg('Archived'), pill: 'bg-surface-card-subtle text-text-tertiary font-semibold' },
 };
 
-/** Small exported pill (`text-label-code` rounded). */
-export function Pill({ className, rounded = 'rounded', children }: { className: string; rounded?: 'rounded' | 'rounded-full'; children: ReactNode }) {
-  return <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 text-label-code font-label-code whitespace-nowrap', rounded, className)}>{children}</span>;
+/** Small status pill. */
+export function Pill({ className, rounded = 'rounded-full', children }: { className: string; rounded?: 'rounded' | 'rounded-full'; children: ReactNode }) {
+  return <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 text-[0.6875rem] whitespace-nowrap', rounded, className)}>{children}</span>;
 }
 
 /** Wraps AI-highlighted phrases in <mark> (Comments export style). */
@@ -146,7 +147,7 @@ export function filterComments(rows: InstagramComment[], f: CommentFilters, cont
 
 export type CommentSort = 'priority' | 'newest' | 'score';
 
-export const sortLabels: Record<CommentSort, string> = { priority: 'Priority', newest: 'Newest', score: 'Intent Score' };
+export const sortLabels: Record<CommentSort, string> = { priority: msg('Most important'), newest: msg('Newest'), score: msg('Lead score') };
 
 const statusRank: Record<CommentStatus, number> = { needs_response: 0, reviewed: 1, lead_created: 2, responded: 3, resolved: 4, archived: 5 };
 const potentialRank: Record<LeadPotential, number> = { high: 0, medium: 1, low: 2 };

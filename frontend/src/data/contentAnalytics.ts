@@ -3,7 +3,7 @@ import { media } from './media';
 
 /**
  * DEMO DATA — per-content breakdowns for the Reel / Content Analytics screen, keyed by content id.
- * Canonical totals (views 412K, reach 210K, leads 98 … for the SBI CSP Mitra reel) live in
+ * Canonical totals (views 41.2K, reach 21K, leads 98 … for the SBI CSP Mitra reel) live in
  * src/data/content.ts and are never repeated here: watch-time totals, funnel percentages, rates
  * and follower splits are derived from them at render time.
  *
@@ -98,7 +98,7 @@ export const contentAnalytics: Record<string, ContentAnalytics> = {
         { label: 'Home Feed (Subscribers)', share: 14 },
         { label: 'Profile Visits / Direct Shares', share: 4 },
       ],
-      profileVisits: 2_355,
+      profileVisits: 236,
       newFollows: 628,
     },
     audience: {
@@ -168,7 +168,7 @@ export const contentAnalytics: Record<string, ContentAnalytics> = {
         { label: 'Instagram Direct Messages (DMs)', leads: 35, dotClassName: 'bg-slate-700' },
         { label: 'CTA Link in Bio Application', leads: 24, dotClassName: 'bg-sky-500' },
       ],
-      engagedViewers: 32_140,
+      engagedViewers: 3214,
       engagedThresholdLabel: 'Engaged Viewers (>6s)',
     },
     audit: {
@@ -227,7 +227,7 @@ export const contentAnalytics: Record<string, ContentAnalytics> = {
         { label: 'Home Feed (Subscribers)', share: 22 },
         { label: 'Profile Visits / Direct Shares', share: 7 },
       ],
-      profileVisits: 1_480,
+      profileVisits: 148,
       newFollows: 362,
     },
   },
@@ -271,7 +271,7 @@ export const contentAnalytics: Record<string, ContentAnalytics> = {
         { label: 'Home Feed (Subscribers)', share: 13 },
         { label: 'Profile Visits / Direct Shares', share: 4 },
       ],
-      profileVisits: 1_910,
+      profileVisits: 191,
       newFollows: 540,
     },
   },
@@ -293,7 +293,7 @@ export const contentAnalytics: Record<string, ContentAnalytics> = {
         { label: 'Profile Visits', share: 15 },
         { label: 'Direct Shares', share: 8 },
       ],
-      profileVisits: 640,
+      profileVisits: 64,
       newFollows: 118,
     },
   },

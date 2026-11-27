@@ -63,7 +63,7 @@ def owner_email(connection) -> str:
     from app.models import User
 
     with Session(bind=connection) as s:
-        return s.get(User, "usr_test_usr-priya").email
+        return s.get(User, "usr_test_usr-mansi").email
 
 
 def test_full_operator_journey(platform, connection):

@@ -27,7 +27,7 @@ configure({ asyncUtilTimeout: 12000 });
 
 const ME = {
   user: { id: 'usr_1', name: 'Test Owner', email: 'owner@example.test', isPlatformAdmin: false },
-  member: { id: 'usr-priya', name: 'Test Owner', email: 'owner@example.test', role: 'Head of Growth', access: 'Owner', status: 'active', lastActive: 'now' },
+  member: { id: 'usr-mansi', name: 'Test Owner', email: 'owner@example.test', role: 'Head of Growth', access: 'Owner', status: 'active', lastActive: 'now' },
   workspace: { id: 'ws-1', name: 'Test Workspace' },
   role: 'Owner',
   permissions: ['read', 'notifications:read_state', 'write', 'settings:manage', 'team:manage', 'accounts:manage', 'admins:manage'],
@@ -38,7 +38,7 @@ const ME = {
 const STATUS_ON: AIStatus = {
   enabled: true, provider: 'anthropic', model: 'test-model-1', capabilities: ['insights'],
   usage: { tokensMonth: 1200, requestsToday: 2, requestsMonth: 4, failuresMonth: 0, avgLatencyMs: 900 },
-  limits: { monthlyTokens: 500000 }, limitsNote: 'Limits are enforced by InstaBoard…', scheduledInsights: false,
+  limits: { monthlyTokens: 500000 }, limitsNote: 'Limits are enforced by SocialBoard…', scheduledInsights: false,
 };
 const STATUS_OFF: AIStatus = { ...STATUS_ON, enabled: false, model: null, capabilities: [] };
 
@@ -129,7 +129,7 @@ describe('AI intelligence (api mode)', () => {
     const card = (await screen.findByRole('link', { name: AI_INSIGHT.title })).closest('article')!;
     expect(within(card).getByText(/AI-generated · test-model-1/)).toBeInTheDocument();
     expect(within(card).getByText('Evidence: Medium')).toBeInTheDocument();
-    expect(await screen.findByText(/campaign metrics \(calculated, no AI\)/i)).toBeInTheDocument();
+    expect(await screen.findByText('Numbers used by AI')).toBeInTheDocument();
     expect(screen.getByText(/not enough data for: period comparison/i)).toBeInTheDocument();
     expect(screen.getByText(/reel: 9.10% \(2 items\) — too few to compare/)).toBeInTheDocument();
   });
@@ -149,7 +149,7 @@ describe('AI intelligence (api mode)', () => {
     expect(screen.getByText(/Σ\(likes \+ comments \+ shares \+ saves\)/)).toBeInTheDocument();
     expect(screen.getByText('2024-10-01 → 2024-10-31')).toBeInTheDocument();
     expect(screen.getByText(/prompt version insights-v1/i)).toBeInTheDocument();
-    expect(screen.getByText(/based on the demo dataset/i)).toBeInTheDocument();
+    expect(screen.getByText(/based on sample data/i)).toBeInTheDocument();
     expect(screen.getByText(/nothing has been changed in your campaigns/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /mark action completed/i }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => String(u).endsWith(`/insights/${AI_INSIGHT.id}`) && i.method === 'PATCH'
@@ -169,7 +169,7 @@ describe('AI intelligence (api mode)', () => {
       'PATCH /ai/comments/classifications/cls_aa': (init) => json(200, { ...row, reviewStatus: 'corrected', ...JSON.parse(String(init.body)) }),
     });
     render(<Shell><CommentAiPanel commentId="cmt-1" /></Shell>);
-    expect(await screen.findByText('AI SUGGESTION')).toBeInTheDocument();
+    expect(await screen.findByText('AI suggestion')).toBeInTheDocument();
     expect(screen.getByText('Not reviewed')).toBeInTheDocument();
     expect(screen.getByText(/looks like instructions to an AI system/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /correct/i }));
@@ -190,7 +190,7 @@ describe('AI intelligence (api mode)', () => {
     }) });
     render(<Shell><LeadPrioritiesPanel /></Shell>);
     expect(await screen.findByText('waiting 5 days')).toBeInTheDocument();
-    expect(screen.getByText(/not a historical funnel/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /not a historical funnel/ })).toBeInTheDocument(); // the note sits in an (i) tip
   });
 
   it('polls quickly while running and backs off for distant retries', () => {

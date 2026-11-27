@@ -56,7 +56,7 @@ const reelWatchSec = Math.round((reel.durationSec ?? 18) * ((reel.metrics.retent
 
 const GENERATED = 'Oct 31, 2024 10:14 AM IST';
 const audit: InsightDetail['audit'] = {
-  operator: 'Priya Sharma (Growth Lead)',
+  operator: 'Mansi Kanchan (Admin)',
   trigger: 'Demo dataset snapshot (no Graph API sync)',
   modelVersion: 'Eko-Intelligence-v4.2.1',
   lastCheck: 'Oct 31, 2024 10:14 AM IST (demo)',
@@ -195,7 +195,7 @@ export const insights: Insight[] = [
           title: 'Shift ₹25,000 promotional budget from low-performing carousel posts to boost the top-performing Reel.',
           tag: 'Budget Optimization: 4x ROAS Delta',
           tagTone: 'primary',
-          description: 'Re-allocate Meta Ads Manager budget to a custom lookalike audience modeled after Hindi video viewers (manual step — not executed by InstaBoard).',
+          description: 'Re-allocate Meta Ads Manager budget to a custom lookalike audience modeled after Hindi video viewers (manual step — not executed by SocialBoard).',
         },
       ],
       quickLinks: [
@@ -349,7 +349,7 @@ export const insights: Insight[] = [
       },
       steps: [
         { id: 'step-1', title: "Refresh 'Rural Banking Access' creative copy with a micro-ATM earnings breakdown.", tag: '+1.4% Eng Lift [ESTIMATED]', tagTone: 'positive', description: 'Pivot from generic brand awareness to merchant commission calculators.' },
-        { id: 'step-2', title: 'Keep the campaign paused until the new creative is approved.', tag: 'Human decision', tagTone: 'primary', description: 'InstaBoard does not pause or resume Instagram campaigns automatically.' },
+        { id: 'step-2', title: 'Keep the campaign paused until the new creative is approved.', tag: 'Human decision', tagTone: 'primary', description: 'SocialBoard does not pause or resume Instagram campaigns automatically.' },
       ],
       quickLinks: [
         { label: 'View Campaign Detail', to: `/campaigns/${rural.id}`, primary: true },

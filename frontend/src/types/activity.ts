@@ -10,9 +10,9 @@ export type ActorKind = 'member' | 'system' | 'ai';
 export interface ActivityActor {
   id: string;
   kind: ActorKind;
-  /** Full display name, e.g. "Priya Sharma" or "System / Graph API". */
+  /** Full display name, e.g. "Mansi Kanchan" or "System / Graph API". */
   name: string;
-  /** Short row label, e.g. "Operator: Priya S.". */
+  /** Short row label, e.g. "Operator: Mansi K.". */
   shortLabel: string;
   /** Material icon for system / AI actors. */
   icon?: string;

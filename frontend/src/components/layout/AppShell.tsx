@@ -3,12 +3,14 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useAppUi } from '@/app/AppUiContext';
 import { CreateCampaignModal } from '@/features/campaigns/CreateCampaignModal';
 import { PageSkeleton } from '@/components/ui/States';
+import { useT } from '@/i18n/I18nContext';
 import { PreviewStateBar } from './PreviewStateBar';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 
 /** Fixed sidebar + fixed header + scrollable canvas (matches the export's ml-60 pt-14 layout). */
 export function AppShell() {
+  const t = useT();
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const { createCampaignOpen, closeCreateCampaign } = useAppUi();
@@ -21,7 +23,7 @@ export function AppShell() {
   return (
     <div className="min-h-full bg-surface-canvas">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:bg-surface-card focus:px-3 focus:py-2 focus:rounded-lg focus:shadow-flyout">
-        Skip to content
+        {t('Skip to content')}
       </a>
       <Sidebar />
       <TopBar />

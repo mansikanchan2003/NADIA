@@ -1,9 +1,9 @@
 """Create (or reset) the Owner account of a workspace — admin-provisioned onboarding.
 
-    python -m scripts.create_owner --email owner@example.com --name "Priya Sharma"
-    python -m scripts.create_owner --email priya.sharma@eko.example --member usr-priya     # link the seeded owner
+    python -m scripts.create_owner --email owner@eko.co.in --name "Mansi Kanchan"
+    python -m scripts.create_owner --email mansi.kanchan.intern@eko.co.in --member usr-mansi     # link the seeded owner
 
-The password is read from a hidden prompt (or the INSTABOARD_OWNER_PASSWORD environment variable for
+The password is read from a hidden prompt (or the SOCIALBOARD_OWNER_PASSWORD environment variable for
 automation). It is never accepted as a command-line argument, printed or logged.
 Everyone else joins through invitations created in Settings → Workspace & Team.
 """
@@ -27,11 +27,16 @@ def main() -> int:
     parser.add_argument("--name", default=None, help="display name (defaults to the linked member's name)")
     parser.add_argument("--workspace", default="ws-eko-india", help="workspace id (default: the seeded development workspace)")
     parser.add_argument("--member", default=None, help="existing team_members.id to link (default: the workspace's Owner member)")
-    parser.add_argument("--platform-admin", action="store_true", help="also mark the account as an InstaBoard platform administrator")
+    parser.add_argument("--platform-admin", action="store_true", help="also mark the account as an SocialBoard platform administrator")
     args = parser.parse_args()
 
     settings = get_settings()
-    password = os.environ.get("INSTABOARD_OWNER_PASSWORD")
+    if not settings.email_domain_allowed(args.email):
+        from app.services.auth import domain_message
+
+        print(domain_message(settings, "sign in") + " Use an allowed address or change ALLOWED_EMAIL_DOMAINS.", file=sys.stderr)
+        return 1
+    password = os.environ.get("SOCIALBOARD_OWNER_PASSWORD")
     if not password:
         password = getpass.getpass("New password: ")
         if password != getpass.getpass("Repeat password: "):

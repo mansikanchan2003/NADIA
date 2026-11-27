@@ -1,164 +1,147 @@
 import { Link } from 'react-router-dom';
 import { CampaignStatusBadge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
+import { msg, useT } from '@/i18n/I18nContext';
 import { cn, formatCompact, formatPercent } from '@/lib/format';
+import { AudienceCard } from './AudienceCard';
 import type { AudiencePageData } from './model';
 
-/** Audience → Content Preferences cards (lead / ER / conversion figures come from the segment table). */
+/** What each age group likes to watch (lead / engagement / lead-rate figures come from the segment table). */
 export function ContentPreferencesSection({ data }: { data: AudiencePageData }) {
+  const t = useT();
   const { intel, content } = data;
   return (
-    <section className="bg-surface-card border border-border-strong rounded-lg p-4 shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-strong mb-4">
-        <div>
-          <h3 className="font-headline-md text-headline-md text-text-primary font-bold">Audience → Content Preferences</h3>
-          <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">Format and topic resonance across key audience demographics</p>
-        </div>
-        <Link to="/content" className="font-label-sm text-label-sm text-primary font-semibold hover:underline flex items-center gap-1">
-          Open Content Analytics <Icon name="open_in_new" className="text-[14px]" />
+    <AudienceCard
+      title={t('What each group likes')}
+      subtitle={t('Best formats and topics per age group')}
+      actions={
+        <Link to="/content" className="text-label-md text-primary font-semibold hover:underline flex items-center gap-1">
+          {t('Open content')} <Icon name="arrow_forward" className="text-[0.875rem]" />
         </Link>
-      </div>
+      }
+    >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {intel.contentPreferences.map((p) => {
           const seg = intel.segments.find((s) => s.id === p.segmentId);
           const top = content.find((c) => c.id === p.topContentId);
           const amber = p.tone === 'amber';
-          const check = amber ? 'text-primary' : 'text-status-completed';
+          const rows: Array<[string, string]> = [
+            [msg('Best format'), p.topFormat],
+            [msg('Next best'), p.runnerUp],
+            [msg('Topic'), p.topic],
+          ];
           return (
-            <div key={p.segmentId} className="p-3.5 bg-surface-canvas border border-border-strong rounded-lg flex flex-col justify-between">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={cn('px-2 py-0.5 rounded text-xs font-bold border', amber ? 'bg-amber-100 text-primary border-amber-300' : 'bg-blue-100 text-status-completed border-blue-300')}>
-                      {p.title}
-                    </span>
-                    <span className="text-xs text-text-secondary">Core Intent: {p.intent}</span>
-                  </div>
-                  {seg && <span className={cn('font-bold text-xs', amber ? 'text-status-active' : 'text-text-primary')}>{seg.leads} Leads Attributed</span>}
-                </div>
-                <div className="space-y-1.5 my-3">
-                  {[
-                    ['Top Format', p.topFormat],
-                    ['Runner-up', p.runnerUp],
-                    ['Topic', p.topic],
-                  ].map(([k, v]) => (
-                    <div key={k} className="text-xs font-medium text-text-primary flex items-center gap-2">
-                      <Icon name="check_small" className={cn('text-[16px]', check)} />
-                      <span>
-                        {k}: <strong>{v}</strong>
-                      </span>
-                    </div>
-                  ))}
-                </div>
+            <div key={p.segmentId} className="p-4 bg-surface-canvas rounded-lg flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className={cn(
+                    'px-2.5 py-0.5 rounded-full text-xs font-semibold',
+                    amber ? 'bg-amber-400/15 text-amber-400' : 'bg-status-completed-subtle text-status-completed',
+                  )}
+                >
+                  {p.title}
+                </span>
+                {seg && <span className="text-xs font-semibold text-text-primary">{t('{count} leads', { count: seg.leads })}</span>}
               </div>
-              <div className="pt-3 border-t border-border-strong flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+              <p className="text-xs text-text-secondary">{t('Wants: {intent}', { intent: p.intent })}</p>
+              <div className="space-y-1.5">
+                {rows.map(([k, v]) => (
+                  <div key={k} className="text-xs text-text-primary flex items-center gap-2">
+                    <Icon name="check_small" className={cn('text-[1rem]', amber ? 'text-primary' : 'text-status-completed')} />
+                    <span>
+                      {t(k)}: <strong className="font-semibold">{v}</strong>
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
                 {top ? (
                   <Link to={`/content/${top.id}`} className="tnum hover:underline">
-                    Top content: <strong>{formatCompact(top.metrics.views)} Views</strong>
+                    {t('Top post: {views} views', { views: formatCompact(top.metrics.views) })}
                   </Link>
                 ) : (
                   <span />
                 )}
                 {seg && (
-                  <>
-                    <span className="tnum">
-                      Avg Engagement: <strong className="text-text-primary">{formatPercent(seg.engagementRate)}</strong>
-                    </span>
-                    <span className="text-status-active font-bold">Conversion Rate: {formatPercent(seg.conversionRate, 1)}</span>
-                  </>
+                  <span className="tnum">
+                    {t('Engagement {rate} · Lead rate {leadRate}', { rate: formatPercent(seg.engagementRate), leadRate: formatPercent(seg.conversionRate, 1) })}
+                  </span>
                 )}
               </div>
             </div>
           );
         })}
       </div>
-    </section>
+    </AudienceCard>
   );
 }
 
-/** Two campaign flights side by side (views from campaignService, audience profile from demo data). */
+/** Two campaigns side by side (views from campaignService, audience profile from sample data). */
 export function CampaignComparisonSection({ data }: { data: AudiencePageData }) {
+  const t = useT();
   return (
-    <section className="bg-surface-card border border-border-strong rounded-lg p-4 shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-strong mb-4">
-        <div>
-          <h3 className="font-headline-md text-headline-md text-text-primary font-bold">Compare Campaigns Audience Composition</h3>
-          <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">Benchmarking audience demographic penetration across major campaign flights</p>
-        </div>
-        <span className="font-label-sm text-label-sm text-text-secondary">Comparative Differential Tool</span>
-      </div>
+    <AudienceCard title={t('Compare campaigns')} subtitle={t('Who each campaign reached')}>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {data.intel.campaignProfiles.map((p, i) => {
+        {data.intel.campaignProfiles.map((p) => {
           const c = data.campaigns.find((x) => x.id === p.campaignId);
           if (!c) return null;
           const tiles = [
-            { label: 'Total Views', value: formatCompact(c.metrics?.views), accent: false },
-            { label: 'Non-Followers', value: `${p.nonFollowerPct}%`, accent: p.nonFollowerPct >= 50 },
-            { label: `Core Age (${p.coreAge.label})`, value: `${p.coreAge.share}%`, accent: false },
-            { label: `Dominant State (${p.dominantState.label})`, value: `${p.dominantState.share}%`, accent: false },
+            { key: 'views', label: t('Views'), value: formatCompact(c.metrics?.views), accent: false },
+            { key: 'non', label: t('Non-followers'), value: `${p.nonFollowerPct}%`, accent: p.nonFollowerPct >= 50 },
+            { key: 'age', label: t('Main age ({age})', { age: p.coreAge.label }), value: `${p.coreAge.share}%`, accent: false },
+            { key: 'state', label: t('Top state ({state})', { state: p.dominantState.label }), value: `${p.dominantState.share}%`, accent: false },
           ];
           return (
-            <div key={p.campaignId} className="p-3.5 bg-surface-canvas border border-border-strong rounded-lg">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <div>
-                  <span className={cn('text-[10px] font-bold uppercase tracking-wider', i === 0 ? 'text-primary' : 'text-text-secondary')}>{p.flightLabel}</span>
-                  <h4 className="font-headline-sm text-headline-sm text-text-primary font-bold">{c.name}</h4>
+            <div key={p.campaignId} className="p-4 bg-surface-canvas rounded-lg">
+              <div className="flex items-start justify-between gap-2 mb-3">
+                <div className="min-w-0">
+                  <span className="text-label-sm text-text-tertiary">{p.flightLabel}</span>
+                  <h4 className="font-heading text-[1rem] font-semibold text-text-primary">{c.name}</h4>
                 </div>
                 <CampaignStatusBadge status={c.status} />
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs mb-3">
-                {tiles.map((t) => (
-                  <div key={t.label} className="p-2 bg-surface-card border border-border-strong rounded">
-                    <span className="text-text-secondary block">{t.label}</span>
-                    <strong className={cn('font-bold text-sm tnum', t.accent ? 'text-primary' : 'text-text-primary')}>{t.value}</strong>
+              <div className="grid grid-cols-2 gap-3 text-xs mb-3">
+                {tiles.map((tile) => (
+                  <div key={tile.key}>
+                    <span className="text-text-secondary block">{tile.label}</span>
+                    <strong className={cn('font-semibold text-sm tnum', tile.accent ? 'text-primary' : 'text-text-primary')}>{tile.value}</strong>
                   </div>
                 ))}
               </div>
-              <Link to={`/campaigns/${c.id}`} className={cn('text-xs font-semibold hover:underline flex items-center gap-1', i === 0 ? 'text-primary' : 'text-text-secondary')}>
-                View Campaign ({c.name.replace(/ Campaign$/, '')}) →
+              <Link to={`/campaigns/${c.id}`} className="text-xs font-semibold text-primary hover:underline">
+                {t('Open campaign')} →
               </Link>
             </div>
           );
         })}
       </div>
-    </section>
+    </AudienceCard>
   );
 }
 
-/** Data-availability notice + quick navigation (bottom of the export). */
+/** Short data-limits line + quick links at the bottom of the page. */
 export function DataLimitsNotice() {
+  const t = useT();
   return (
-    <section className="bg-surface-card border border-border-strong rounded-lg p-4 shadow-xs">
-      <div className="flex items-start gap-3">
-        <div className="p-2 rounded bg-amber-50 text-amber-600 flex-shrink-0 mt-0.5">
-          <Icon name="lock_clock" className="text-[20px]" />
-        </div>
-        <div className="flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h4 className="font-headline-sm text-headline-sm text-text-primary font-bold">Meta Graph API Attribution Limitations &amp; Privacy Safeguards</h4>
-            <span className="text-[10px] bg-surface-card-subtle text-text-secondary border border-border-strong px-2 rounded font-semibold">INFO NOTICE</span>
-          </div>
-          <p className="font-body-sm text-body-sm text-text-secondary mt-1">
-            Certain audience attributes (such as micro-zipcode granular locations and specific individual incomes) are not available from the Instagram Graph API because of
-            platform limits and user privacy guidelines. All figures on this page are demo data for the prototype.
-          </p>
-          <div className="flex flex-wrap items-center gap-4 mt-3 pt-3 border-t border-border-strong text-xs font-semibold">
-            <span className="text-text-secondary">Quick Navigation:</span>
-            <Link className="text-primary hover:underline" to="/content">
-              View Content Library →
-            </Link>
-            <Link className="text-primary hover:underline" to="/comments">
-              View Comments Stream →
-            </Link>
-            <Link className="text-primary hover:underline" to="/leads">
-              View Leads Pipeline →
-            </Link>
-            <Link className="text-primary hover:underline" to="/accounts/acc-ekoindia">
-              Account Connection Status →
-            </Link>
-          </div>
-        </div>
-      </div>
+    <section className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-secondary px-1">
+      <span className="flex items-center gap-1.5">
+        <Icon name="lock" className="text-[1rem] text-text-tertiary" />
+        {t('Instagram does not share exact locations or income. All numbers here are sample data.')}
+      </span>
+      <span className="flex flex-wrap items-center gap-3 font-semibold">
+        <Link className="text-primary hover:underline" to="/content">
+          {t('Content')} →
+        </Link>
+        <Link className="text-primary hover:underline" to="/comments">
+          {t('Comments')} →
+        </Link>
+        <Link className="text-primary hover:underline" to="/leads">
+          {t('Leads')} →
+        </Link>
+        <Link className="text-primary hover:underline" to="/accounts/acc-ekoindia">
+          {t('Account status')} →
+        </Link>
+      </span>
     </section>
   );
 }

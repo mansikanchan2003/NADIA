@@ -1,33 +1,29 @@
+import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { msg, useT } from '@/i18n/I18nContext';
+import { modeText } from '@/lib/config';
 import { formatDelta } from '@/lib/format';
 import type { ReportContext } from '@/types/reports';
 
-/** "AI Report Synthesis Ready" banner — the observation is derived from the canonical account overview. */
+/** One-line AI suggestion; the observation comes from the account overview. */
 export function ReportsAiBanner({ ctx, onDraft }: { ctx: ReportContext; onDraft: () => void }) {
+  const t = useT();
   const watchDelta = ctx.overview.watchTimeHours.delta ?? 0;
   return (
-    <section className="bg-ai-subtle border border-ai-border rounded p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-      <div className="flex items-start gap-3">
-        <div className="p-2 rounded bg-white border border-ai-border text-ai-accent shadow-xs">
-          <Icon name="auto_awesome" className="text-[24px]" />
-        </div>
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-headline-sm text-headline-sm font-bold text-text-primary">AI Report Synthesis Ready</span>
-            <span className="font-label-code text-label-code px-2 py-0.5 rounded bg-white text-ai-accent border border-ai-border font-bold">AI-INFERRED</span>
-          </div>
-          <p className="font-body-md text-body-md text-text-secondary mt-0.5">
-            InstaBoard AI observed a {formatDelta(watchDelta)} rise in Reel watch time versus September. Generate an executive brief summarizing Hindi-language campaign conversions.
-          </p>
-        </div>
+    <section className="bg-ai-subtle border border-ai-border rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <span className="w-9 h-9 rounded-full bg-surface-card text-ai-accent flex items-center justify-center shrink-0">
+          <Icon name="auto_awesome" className="text-[1.125rem]" />
+        </span>
+        <p className="text-body-md text-text-primary">
+          {t('Reel watch time is up {delta} vs last month. Make a short summary of Hindi campaign results?', { delta: formatDelta(watchDelta) })}
+        </p>
+        <InfoTip text={t(modeText(msg('Suggested by AI from sample data. Check before you act on it.'), msg('Suggested by AI. Check before you act on it.')))} />
       </div>
-      <button
-        type="button"
-        onClick={onDraft}
-        className="whitespace-nowrap px-3.5 py-1.5 rounded bg-white hover:bg-surface-canvas border border-ai-border text-text-primary font-label-md text-label-md font-bold shadow-xs"
-      >
-        Draft AI Brief
-      </button>
+      <Button variant="ai" icon="auto_awesome" onClick={onDraft}>
+        {t('Draft AI summary')}
+      </Button>
     </section>
   );
 }

@@ -65,7 +65,7 @@ def ai_app(connection, db_url):
 def ai_client(ai_app, connection):
     opened = []
 
-    def _make(member_id="usr-priya", **overrides):
+    def _make(member_id="usr-mansi", **overrides):
         app = ai_app(**overrides)
         client = TestClient(app)
         client.__enter__()

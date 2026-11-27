@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePreviewState } from '@/app/PreviewStateContext';
+import { msg } from '@/i18n/I18nContext';
 
 /**
  * Minimal data-fetching hook over the services layer (swap for TanStack Query when the
@@ -18,7 +19,7 @@ export interface QueryResult<T> {
 
 export class DemoPreviewError extends Error {
   constructor() {
-    super('Instagram Graph API rate limit reached (demo error state). Cached metrics are unavailable.');
+    super(msg('Sample error: Instagram is busy right now. Try again soon.'));
     this.name = 'DemoPreviewError';
   }
 }

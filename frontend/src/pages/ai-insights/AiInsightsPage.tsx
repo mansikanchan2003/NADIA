@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
-import { Notice } from '@/components/ui/Misc';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { EmptyState } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useMutation } from '@/hooks/useMutation';
 import { useQuery } from '@/hooks/useQuery';
+import { useT } from '@/i18n/I18nContext';
 import { insightsService } from '@/services/insights';
 import { defaultInsightFilters, filterInsights, InsightCard, InsightFilterBar, type InsightFilterState } from '@/features/ai-insights/InsightFeed';
 import { InsightsEmpty, InsightsError, InsightsSkeleton, ProcessingAnalysis } from '@/features/ai-insights/InsightsStates';
@@ -18,8 +20,10 @@ import { useAiJob } from '@/features/ai/useAiJob';
 import { isDemoMode } from '@/lib/config';
 import { aiService } from '@/services/ai';
 
+/** AI Insights: four numbers, the AI summary, insight cards and suggested actions (plus AI status and source numbers in api mode). */
 export default function AiInsightsPage() {
-  useDocumentTitle('AI Insights');
+  const t = useT();
+  useDocumentTitle(t('AI Insights'));
   const toast = useToast();
   const overviewQ = useQuery('insights:overview', insightsService.overview);
   const listQ = useQuery('insights:list', insightsService.list);
@@ -28,7 +32,7 @@ export default function AiInsightsPage() {
   const [processing, setProcessing] = useState(false);
   const aiJob = useAiJob({ invalidate: ['insights', 'ai'] });
   const lastAi = useMemo(() => (listQ.data ?? []).map((i) => i.ai?.generatedAt).filter(Boolean).sort().at(-1), [listQ.data]);
-  // api mode: queue a real, evidence-grounded generation job; demo mode keeps the labelled walkthrough.
+  // api mode: queue a real, evidence-grounded generation job; demo mode keeps the labelled practice run.
   const startGeneration = () => (isDemoMode ? setProcessing(true) : void aiJob.start(() => aiService.generateInsights()));
 
   const regenerate = useMutation(insightsService.regenerate, {
@@ -37,47 +41,54 @@ export default function AiInsightsPage() {
       setProcessing(false);
       toast({
         tone: 'demo',
-        title: 'Analysis regenerated (demo)',
-        description: 'No model was called — the insights shown are the same demo synthesis. Live regeneration needs the backend.',
+        title: t('Practice run finished'),
+        description: t('No AI was called. These are the same sample insights. Real insights need the server.'),
       });
     },
     onError: (e) => {
       setProcessing(false);
-      toast({ tone: 'error', title: 'Regeneration unavailable', description: e.message });
+      toast({ tone: 'error', title: t('Could not generate insights'), description: e.message });
     },
   });
 
   const visible = useMemo(() => filterInsights(listQ.data ?? [], filters), [listQ.data, filters]);
 
+  const lastRun = isDemoMode ? overviewQ.data?.generatedAt : lastAi ? new Date(lastAi).toLocaleString() : undefined;
+
   const header = (
-    <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-border-strong pb-4">
-      <div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <h1 className="text-headline-md md:text-headline-lg font-headline-lg text-text-primary tracking-tight">AI Insights</h1>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label-code font-label-code bg-ai-subtle border border-ai-border text-ai-accent">
-            <Icon name="auto_awesome" filled className="text-[13px]" />
-            {overviewQ.data?.engineVersion ?? 'SYNTHESIS ENGINE v4.2'}
+    <PageHeader
+      title={t('AI Insights')}
+      description={t('Tips from AI to improve your campaigns.')}
+      className="md:items-center"
+      actions={
+        <>
+          <span className="flex items-center gap-1.5 text-body-sm text-text-tertiary">
+            <Icon name="schedule" className="text-[1rem]" />
+            {lastRun ? t('Last run: {date}', { date: lastRun }) : t('Last run: never')}
           </span>
-        </div>
-        <p className="text-text-secondary font-body-md text-body-md mt-0.5">Understand campaign performance and discover your next best action.</p>
-      </div>
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-        <div className="flex items-center gap-2 text-label-sm font-label-sm text-text-tertiary">
-          <Icon name="schedule" className="text-[14px]" />
-          <span>{isDemoMode ? `Last generated: ${overviewQ.data?.generatedAt ?? '—'}` : `Last AI analysis: ${lastAi ? new Date(lastAi).toLocaleString() : 'never'}`}</span>
-        </div>
-        <Button variant="primary" icon={aiJob.active ? 'progress_activity' : 'refresh'} onClick={startGeneration}
-          disabled={processing || !!aiJob.active} loading={aiJob.starting} className="rounded">
-          {isDemoMode ? 'Regenerate analysis' : aiJob.active ? 'Analysing…' : 'Generate insights'}
-        </Button>
-      </div>
-    </div>
+          <Button
+            variant="primary"
+            size="md"
+            icon={aiJob.active ? 'progress_activity' : 'auto_awesome'}
+            onClick={startGeneration}
+            disabled={processing || !!aiJob.active}
+            loading={aiJob.starting}
+          >
+            {aiJob.active ? t('Working…') : t('Generate insights')}
+          </Button>
+        </>
+      }
+    />
   );
 
   const apiExtras = !isDemoMode && (
     <div className="space-y-4">
       <AiStatusNotice />
-      {aiJob.active && <div className="bg-surface-card border border-ai-border rounded-xl p-4"><AiJobProgress job={aiJob.active} /></div>}
+      {aiJob.active && (
+        <div className="bg-surface-card border border-ai-border rounded-xl p-4">
+          <AiJobProgress job={aiJob.active} />
+        </div>
+      )}
       <CampaignAnalyticsPanel />
     </div>
   );
@@ -94,10 +105,13 @@ export default function AiInsightsPage() {
     return (
       <>
         {!isDemoMode && (
-          <Notice tone="demo" title="Demonstration synthesis below">
-            The KPI tiles, executive synthesis and insights without an “AI-generated” badge are the seeded demonstration output stored in the database — no
-            model produced them and their figures are not live analysis. Insights generated from your data carry an “AI-generated · model” badge and cite their evidence.
-          </Notice>
+          <p className="flex items-center gap-1.5 text-body-sm text-text-secondary">
+            <Icon name="science" className="text-[1rem] text-text-tertiary" />
+            {t('Insights without an “AI-generated” label are sample content, not live AI.')}
+            <InfoTip
+              text={t('The numbers, the AI summary and unlabelled insights below are sample content stored in the database. No AI made them. Insights made from your data show an “AI-generated” label and list their evidence.')}
+            />
+          </p>
         )}
         <InsightKpiTiles overview={overview} actions={actions} />
         <ExecutiveSynthesis overview={overview} onRegenerate={startGeneration} topInsightId={top.id} />
@@ -105,16 +119,16 @@ export default function AiInsightsPage() {
         {visible.length === 0 ? (
           <EmptyState
             icon="search_off"
-            title="No insights match these filters"
-            description="Try a different category, priority or keyword."
+            title={t('No insights match')}
+            description={t('Try a different topic, priority or word.')}
             action={
               <Button size="sm" onClick={() => setFilters(defaultInsightFilters)}>
-                Clear filters
+                {t('Clear filters')}
               </Button>
             }
           />
         ) : (
-          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-label="Insights">
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-label={t('Insights')}>
             {visible.map((i) => (
               <InsightCard key={i.id} insight={i} />
             ))}

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Overlay';
 import { useToast } from '@/components/ui/Toast';
 import { useMutation } from '@/hooks/useMutation';
+import { msg, useT } from '@/i18n/I18nContext';
 import { isDemoMode } from '@/lib/config';
 import { workspaceService } from '@/services/workspace';
 import type { TeamMember } from '@/types/domain';
@@ -13,12 +14,13 @@ type AssignableAccess = Exclude<TeamMember['access'], 'Owner'>;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const roleOptions: Array<{ value: AssignableAccess; label: string }> = [
-  { value: 'Editor', label: 'Editor (Metrics, Reports, AI Synthesis, Content)' },
-  { value: 'Viewer', label: 'Viewer (Read-Only Executive Access)' },
-  { value: 'Admin', label: 'Admin (Full Control & Integration Management)' },
+  { value: 'Editor', label: msg('Editor: reports, AI and content') },
+  { value: 'Viewer', label: msg('Viewer: can look, not change') },
+  { value: 'Admin', label: msg('Admin: full control') },
 ];
 
 export function InviteMemberModal({ open, onClose, existingEmails, canGrantAdmin = true }: { open: boolean; onClose: () => void; existingEmails: string[]; canGrantAdmin?: boolean }) {
+  const t = useT();
   const toast = useToast();
   const [email, setEmail] = useState('');
   const [jobTitle, setJobTitle] = useState('');
@@ -39,11 +41,11 @@ export function InviteMemberModal({ open, onClose, existingEmails, canGrantAdmin
 
   const trimmed = email.trim().toLowerCase();
   const error = !trimmed
-    ? 'Enter a corporate email address.'
+    ? t('Enter a work email address.')
     : !EMAIL_RE.test(trimmed)
-      ? 'Enter a valid email address, e.g. name@eko.co.in.'
+      ? t('Enter a valid email, like name@eko.co.in.')
       : existingEmails.includes(trimmed)
-        ? 'This person is already a member or has a pending invite.'
+        ? t('This person is already a member or invited.')
         : undefined;
 
   const invite = useMutation(workspaceService.inviteMember, {
@@ -54,10 +56,10 @@ export function InviteMemberModal({ open, onClose, existingEmails, canGrantAdmin
         setIssued({ email: m.email, url: withLink.inviteUrl, hours: withLink.inviteExpiresInHours ?? 72 });
         return;
       }
-      toast({ tone: 'demo', title: `${m.email} added as pending`, description: 'Invitation recorded in the demo team list only — no email was sent.' });
+      toast({ tone: 'demo', title: t('{email} invited', { email: m.email }), description: t('Demo only: added to the sample team. No email was sent.') });
       onClose();
     },
-    onError: (e) => toast({ tone: 'error', title: 'Invite failed', description: e.message }),
+    onError: (e) => toast({ tone: 'error', title: t('Invite failed'), description: e.message }),
   });
 
   const submit = (e: FormEvent) => {
@@ -71,9 +73,9 @@ export function InviteMemberModal({ open, onClose, existingEmails, canGrantAdmin
     const copy = async () => {
       try {
         await navigator.clipboard.writeText(issued.url);
-        toast({ title: 'Invitation link copied' });
+        toast({ title: t('Link copied') });
       } catch {
-        toast({ tone: 'error', title: 'Copy failed', description: 'Select the link and copy it manually.' });
+        toast({ tone: 'error', title: t('Copy failed'), description: t('Select the link and copy it yourself.') });
       }
     };
     return (
@@ -82,27 +84,26 @@ export function InviteMemberModal({ open, onClose, existingEmails, canGrantAdmin
         onClose={onClose}
         size="sm"
         icon="link"
-        title="Invitation created"
-        subtitle={`Share this one-time link with ${issued.email}.`}
+        title={t('Invitation ready')}
+        subtitle={t('Send this one-time link to {email}.', { email: issued.email })}
         footer={
           <>
             <Button onClick={() => void copy()} icon="content_copy">
-              Copy link
+              {t('Copy link')}
             </Button>
             <Button variant="primary" onClick={onClose}>
-              Done
+              {t('Done')}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
           <label htmlFor="invite-link" className={labelCls}>
-            Invitation link
+            {t('Invitation link')}
           </label>
           <input id="invite-link" readOnly value={issued.url} onFocus={(e) => e.currentTarget.select()} className={`${inputCls} font-mono text-xs`} />
           <p className="text-xs text-text-secondary">
-            No email was sent — InstaBoard has no email service yet. The link works once and expires in {issued.hours} hours. It is shown only now; if it is lost, revoke
-            the invitation and invite again.
+            {t('No email was sent. The link works once, expires in {hours} hours and is shown only now.', { hours: issued.hours })}
           </p>
         </div>
       </Modal>
@@ -115,13 +116,13 @@ export function InviteMemberModal({ open, onClose, existingEmails, canGrantAdmin
       onClose={onClose}
       size="sm"
       icon="person_add"
-      title="Invite Team Member"
-      subtitle="Add an Eko operator or partner analyst to this workspace."
+      title={t('Invite member')}
+      subtitle={t('Add a teammate to this workspace.')}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" type="submit" form="invite-member-form" loading={invite.isPending}>
-            Send Invitation
+            {t('Send invite')}
           </Button>
         </>
       }
@@ -129,7 +130,7 @@ export function InviteMemberModal({ open, onClose, existingEmails, canGrantAdmin
       <form id="invite-member-form" onSubmit={submit} noValidate className="space-y-4">
         <div>
           <label htmlFor="invite-email" className={labelCls}>
-            Corporate Email Address <span className="text-error">*</span>
+            {t('Work email')} <span className="text-error">*</span>
           </label>
           <input
             id="invite-email"
@@ -139,41 +140,32 @@ export function InviteMemberModal({ open, onClose, existingEmails, canGrantAdmin
             onChange={(e) => setEmail(e.target.value)}
             onBlur={() => setTouched(true)}
             aria-invalid={touched && !!error}
-            placeholder="name@eko.co.in or partner@agency.in"
+            placeholder={t('name@eko.co.in')}
             className={`${inputCls} font-normal ${touched && error ? 'border-error' : ''}`}
           />
           {touched && <FieldError message={error} />}
         </div>
         <div>
           <label htmlFor="invite-title" className={labelCls}>
-            Job Title <span className="text-text-tertiary font-normal">(optional)</span>
+            {t('Job title')} <span className="text-text-tertiary font-normal">({t('optional')})</span>
           </label>
-          <input id="invite-title" type="text" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Regional Campaign Analyst" className={`${inputCls} font-normal`} />
+          <input id="invite-title" type="text" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder={t('e.g. Campaign analyst')} className={`${inputCls} font-normal`} />
         </div>
         <div>
           <label htmlFor="invite-role" className={labelCls}>
-            Select Access Role
+            {t('Role')}
           </label>
           <select id="invite-role" className={inputCls} value={access} onChange={(e) => setAccess(e.target.value as AssignableAccess)}>
             {roleOptions.filter((o) => canGrantAdmin || o.value !== 'Admin').map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </select>
         </div>
-        <div className="p-3 bg-surface-canvas rounded border border-border-strong text-xs text-text-secondary">
-          <div className="font-semibold text-text-primary mb-0.5">Permission Scope Summary:</div>
-          <div>
-            {isDemoMode ? (
-              <>
-                In production the recipient would receive an invitation expiring in 72 hours. In this prototype the invite is only added to the demo team list.
-              </>
-            ) : (
-              <>You will get a one-time invitation link to share with the recipient (no email is sent). They choose their own password when accepting.</>
-            )}
-          </div>
-        </div>
+        <p className="text-xs text-text-secondary">
+          {isDemoMode ? t('Demo only: the person is added to the sample team. No email is sent.') : t('You will get a one-time link to share. No email is sent.')}
+        </p>
       </form>
     </Modal>
   );

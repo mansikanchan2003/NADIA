@@ -11,19 +11,23 @@ export type PreviewState = 'normal' | 'loading' | 'empty' | 'error';
 interface PreviewStateValue {
   state: PreviewState;
   setState: (s: PreviewState) => void;
+  /** The switcher bar is hidden by default; reviewers turn it on from the profile menu. */
+  barVisible: boolean;
+  setBarVisible: (visible: boolean) => void;
 }
 
-const PreviewStateContext = createContext<PreviewStateValue>({ state: 'normal', setState: () => {} });
+const PreviewStateContext = createContext<PreviewStateValue>({ state: 'normal', setState: () => {}, barVisible: false, setBarVisible: () => {} });
 
 export function PreviewStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PreviewState>('normal');
+  const [barVisible, setBarVisible] = useState(false);
   const { pathname } = useLocation();
 
   useEffect(() => {
     setState('normal');
   }, [pathname]);
 
-  const value = useMemo(() => ({ state, setState }), [state]);
+  const value = useMemo(() => ({ state, setState, barVisible, setBarVisible }), [state, barVisible]);
   return <PreviewStateContext.Provider value={value}>{children}</PreviewStateContext.Provider>;
 }
 

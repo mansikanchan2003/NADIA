@@ -1,4 +1,5 @@
 import { formatCompact, formatDate, formatNumber } from '@/lib/format';
+import { msg } from '@/i18n/I18nContext';
 import type { Campaign, ContentItem, ContentType, TrendPoint } from '@/types/domain';
 import type { ComputedReport, ReportConfig, ReportContext, ReportDeltas, ReportFormatRow, ReportListItem, Report, ReportTotals } from '@/types/reports';
 
@@ -31,10 +32,10 @@ export function formatPeriod(period: ReportConfig['period']) {
 }
 
 const formatMeta: Record<ContentType, { label: string; icon: string }> = {
-  reel: { label: 'Short-Form Reels', icon: 'movie' },
-  carousel: { label: 'Carousels', icon: 'view_carousel' },
-  post: { label: 'Static Posts & Infographics', icon: 'image' },
-  story: { label: 'Stories', icon: 'amp_stories' },
+  reel: { label: msg('Reels'), icon: 'movie' },
+  carousel: { label: msg('Carousels'), icon: 'view_carousel' },
+  post: { label: msg('Posts'), icon: 'image' },
+  story: { label: msg('Stories'), icon: 'amp_stories' },
 };
 
 const engagementOf = (c: ContentItem) => c.metrics.likes + c.metrics.comments + c.metrics.shares + c.metrics.saves;
@@ -163,9 +164,9 @@ export function computeReport(config: ReportConfig, ctx: ReportContext): Compute
   let deltas: ReportDeltas = { note: null };
   let baselineViews = 0;
   if (!config.compareBaseline) {
-    deltas = { note: 'Baseline comparison off' };
+    deltas = { note: msg('Comparison with last month is off') };
   } else if (config.contentIds?.length) {
-    deltas = { note: 'Sep baseline is not tracked per creative' };
+    deltas = { note: msg('No last-month numbers for single posts') };
   } else if (config.scope === 'account') {
     const o = ctx.overview;
     baselineViews = o.views.baseline ?? 0;
@@ -179,7 +180,7 @@ export function computeReport(config: ReportConfig, ctx: ReportContext): Compute
   } else {
     const comparable = withData.filter((c) => c.baseline);
     if (comparable.length === 0) {
-      deltas = { note: 'No Sep baseline for the selected campaigns' };
+      deltas = { note: msg('No last-month numbers for these campaigns') };
     } else {
       const cur = (k: 'views' | 'reach' | 'leads') => sum(comparable.map((c) => c.metrics[k]));
       const base = (k: 'views' | 'reach' | 'leads') => sum(comparable.map((c) => c.baseline![k]));
@@ -192,7 +193,7 @@ export function computeReport(config: ReportConfig, ctx: ReportContext): Compute
           reachWeighted(comparable.map((c) => ({ reach: c.metrics.reach, rate: c.metrics.engagementRate }))) -
           reachWeighted(comparable.map((c) => ({ reach: c.baseline!.reach, rate: c.baseline!.engagementRate }))),
         leads: pct('leads'),
-        note: comparable.length < withData.length ? `${comparable.length} of ${withData.length} campaigns have a Sep baseline` : null,
+        note: comparable.length < withData.length ? msg('Only some campaigns have last-month numbers') : null,
       };
     }
   }

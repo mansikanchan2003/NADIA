@@ -1,115 +1,99 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Misc';
 import { Modal } from '@/components/ui/Overlay';
+import { msg, useT } from '@/i18n/I18nContext';
 
 const guideItems: Array<{ icon: string; term: string; body: string }> = [
-  { icon: 'visibility', term: 'Views', body: 'Total times a post, Reel, carousel or story was displayed, including repeat views by the same account.' },
-  { icon: 'group', term: 'Reach', body: 'Unique accounts that saw the content at least once. Reach is always lower than or equal to views.' },
-  { icon: 'percent', term: 'Engagement rate', body: 'Likes + comments + shares + saves divided by reach. Above 4.2% beats the September account benchmark.' },
-  { icon: 'schedule', term: 'Watch time', body: 'Total hours viewers spent watching video content (Reels and video stories). Images and carousels have no watch time.' },
-  { icon: 'timeline', term: 'Retention / completion', body: 'Share of viewers still watching at each second of a Reel. The final value is the completion rate.' },
-  { icon: 'badge', term: 'Leads', body: 'Comment, DM and bio-link inquiries that InstaBoard attributed to a specific creative and qualified as CSP prospects.' },
+  { icon: 'visibility', term: msg('Views'), body: msg('How many times your post was shown. One person can view it more than once.') },
+  { icon: 'group', term: msg('Reach'), body: msg('How many different people saw it. Always the same as or lower than views.') },
+  { icon: 'percent', term: msg('Engagement'), body: msg('Likes, comments, shares and saves as a share of people reached.') },
+  { icon: 'schedule', term: msg('Watch time'), body: msg('Total hours people spent watching your videos. Photos have no watch time.') },
+  { icon: 'timeline', term: msg('Watched to the end'), body: msg('How many viewers were still watching at the last second of a Reel.') },
+  { icon: 'badge', term: msg('Leads'), body: msg('People who asked about joining in comments, DMs or the bio link of this post.') },
 ];
 
-/** Page title + "Guide" and "+ Add Content" actions (both open honest modals). */
+/** Short page title with the "Guide" and "Add content" buttons (both open simple, honest dialogs). */
 export function LibraryHeader() {
+  const t = useT();
   const [guideOpen, setGuideOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
 
   return (
-    <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
-      <div>
-        <h1 className="font-headline-lg text-headline-lg text-text-primary font-bold tracking-tight">Content Library</h1>
-        <p className="font-body-md text-body-md text-text-secondary mt-0.5">
-          Analyze the performance of your Instagram posts, Reels, carousels and stories across active campaigns.
-        </p>
-      </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <button
-          type="button"
-          onClick={() => setGuideOpen(true)}
-          className="flex items-center gap-1.5 px-3 py-2 rounded bg-surface-card border border-border-strong hover:bg-surface-canvas text-text-primary text-label-md font-label-md font-medium transition-colors"
-        >
-          <Icon name="help_outline" className="text-text-secondary" />
-          <span>Guide</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setAddOpen(true)}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary-container hover:bg-brand-primary-hover text-text-primary text-label-md font-label-md font-bold transition-colors shadow-sm"
-        >
-          <Icon name="add_box" />
-          <span>+ Add Content</span>
-        </button>
-      </div>
+    <>
+      <PageHeader
+        title={t('Content')}
+        description={t('See how each post and Reel is doing.')}
+        actions={
+          <>
+            <Button variant="secondary" size="md" icon="help_outline" onClick={() => setGuideOpen(true)}>
+              {t('Guide')}
+            </Button>
+            <Button variant="primary" size="md" icon="add" onClick={() => setAddOpen(true)}>
+              {t('Add content')}
+            </Button>
+          </>
+        }
+      />
 
       <Modal
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
-        title="Content metrics guide"
-        subtitle="How the numbers in the Content Library are defined"
+        title={t('What the numbers mean')}
         icon="help_outline"
         size="lg"
         footer={
           <Button variant="primary" onClick={() => setGuideOpen(false)}>
-            Got it
+            {t('Got it')}
           </Button>
         }
       >
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {guideItems.map((g) => (
-            <div key={g.term} className="p-3 rounded-lg border border-border-strong bg-surface-canvas">
+            <div key={g.term} className="p-3 rounded-xl bg-surface-canvas">
               <dt className="flex items-center gap-1.5 text-label-md font-semibold text-text-primary">
-                <Icon name={g.icon} className="text-[16px] text-text-secondary" />
-                {g.term}
+                <Icon name={g.icon} className="text-[1rem] text-text-secondary" />
+                {t(g.term)}
               </dt>
-              <dd className="text-body-sm text-text-secondary mt-1">{g.body}</dd>
+              <dd className="text-body-sm text-text-secondary mt-1">{t(g.body)}</dd>
             </div>
           ))}
         </dl>
-        <Notice tone="demo" className="mt-4" title="Prototype data">
-          KPI tiles are account totals for Oct 1–31, 2024 (organic + campaign content). The table lists the individual creatives in the demo dataset.
-        </Notice>
+        <p className="mt-4 text-body-sm text-text-tertiary flex items-center gap-1.5">
+          <Icon name="science" className="text-[1rem]" />
+          {t('Sample data for October 2024.')}
+        </p>
       </Modal>
 
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        title="Add content"
-        subtitle="Upload or import Instagram media"
+        title={t('Add content')}
         icon="add_box"
         footer={
           <>
             <Button variant="ghost" onClick={() => setAddOpen(false)}>
-              Close
+              {t('Close')}
             </Button>
             <LinkButton to="/accounts/connect" variant="primary" icon="link">
-              Connect Instagram account
+              {t('Connect Instagram')}
             </LinkButton>
           </>
         }
       >
         <div className="space-y-3 text-body-sm text-text-secondary">
-          <p>
-            In production, InstaBoard imports posts, Reels, carousels and stories automatically from connected Instagram Business accounts, and can publish new media
-            through the Instagram Graph API.
-          </p>
-          <Notice tone="demo" title="Not available in this prototype">
-            Uploading or publishing to Instagram needs the InstaBoard backend and a Meta authorization, neither of which is connected here. Nothing will be uploaded
-            or posted.
+          <p>{t('Once your Instagram account is connected, your posts and Reels are added here by themselves.')}</p>
+          <Notice tone="demo" title={t('Not available in this preview')}>
+            {t('Nothing will be uploaded or posted.')}
           </Notice>
-          <p>
-            You can review the connection flow on the{' '}
-            <Link to="/accounts" className="text-primary font-semibold hover:underline">
-              Instagram Accounts
-            </Link>{' '}
-            page.
-          </p>
+          <Link to="/accounts" className="inline-flex text-primary font-semibold hover:underline">
+            {t('Go to Instagram accounts')} →
+          </Link>
         </div>
       </Modal>
-    </div>
+    </>
   );
 }

@@ -1,9 +1,9 @@
 {
-  "name": "instaboard-frontend",
+  "name": "socialboard-frontend",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Eko InstaBoard — Instagram Campaign Intelligence Platform (frontend prototype, demo data)",
+  "description": "Eko SocialBoard — Instagram Campaign Intelligence Platform (frontend prototype, demo data)",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -11,13 +11,11 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "export:demo-data": "vite-node --mode test scripts/export-demo-data.ts",
+    "i18n:extract": "node scripts/i18n-extract.mjs",
     "dev:api": "vite --mode api",
     "build:api": "tsc -b && vite build --mode api"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.1.0",
-    "@fontsource-variable/plus-jakarta-sans": "^5.1.0",
-    "material-symbols": "^0.27.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",

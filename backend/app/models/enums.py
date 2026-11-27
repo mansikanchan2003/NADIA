@@ -22,6 +22,7 @@ class MemberStatus(StrEnum):
     active = "active"
     invited = "invited"
     suspended = "suspended"
+    pending = "pending"  # self sign-up awaiting Owner/Admin approval
 
 
 # --- accounts ------------------------------------------------------------------
@@ -292,7 +293,7 @@ class IgConnectionStatus(StrEnum):
     connected = "connected"
     needs_reauth = "needs_reauth"  # token expired / revoked / permission removed — user must reconnect
     error = "error"  # last sync failed for a non-token reason
-    disconnected = "disconnected"  # disconnected in InstaBoard; token deleted
+    disconnected = "disconnected"  # disconnected in SocialBoard; token deleted
 
 
 class IgSyncStatus(StrEnum):

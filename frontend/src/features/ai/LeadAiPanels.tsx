@@ -1,8 +1,10 @@
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { QueryState, Skeleton } from '@/components/ui/States';
 import { useQuery } from '@/hooks/useQuery';
+import { useT } from '@/i18n/I18nContext';
 import { aiService } from '@/services/ai';
 import type { LeadPriorities } from '@/types/ai';
 import { AiJobProgress } from './AiWidgets';
@@ -10,65 +12,96 @@ import { useAiJob } from './useAiJob';
 
 /** AI follow-up summary for one lead (api mode). Clearly a suggestion; nothing is sent to the lead. */
 export function LeadAiSummaryPanel({ leadId }: { leadId: string }) {
+  const t = useT();
   const summary = useQuery(`ai:lead-summary:${leadId}`, () => aiService.leadSummary(leadId), { isEmpty: () => false });
   const job = useAiJob({ invalidate: [`ai:lead-summary:${leadId}`] });
   const data = summary.data;
   return (
-    <section className="rounded-lg border border-ai-border bg-ai-subtle/60 p-3 space-y-2" aria-label="AI follow-up summary">
+    <section className="rounded-xl border border-ai-border bg-ai-subtle/60 p-3 space-y-2" aria-label={t('AI follow-up tip')}>
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 text-label-code font-label-code text-ai-accent font-bold"><Icon name="auto_awesome" className="text-[13px]" /> AI FOLLOW-UP SUGGESTION</span>
+        <span className="inline-flex items-center gap-1 text-[0.75rem] text-ai-accent font-semibold">
+          <Icon name="auto_awesome" className="text-[0.8125rem]" /> {t('AI follow-up tip')}
+          <InfoTip text={t('Uses only status, campaign, source, age and the first message. It does not guess if the lead will convert, and it never contacts the lead.')} />
+        </span>
         <Button size="xs" onClick={() => void job.start(() => aiService.requestLeadSummary(leadId))} loading={job.starting} disabled={!!job.active}>
-          {data ? 'Refresh' : 'Summarise'}
+          {data ? t('Refresh') : t('Summarise')}
         </Button>
       </div>
       {job.active && <AiJobProgress job={job.active} />}
-      {summary.status === 'loading' ? <Skeleton className="h-12" /> : summary.error ? (
-        <p className="text-[12px] text-error">{summary.error.message}</p>
+      {summary.status === 'loading' ? (
+        <Skeleton className="h-12" />
+      ) : summary.error ? (
+        <p className="text-[0.75rem] text-error">{summary.error.message}</p>
       ) : data ? (
-        <div className="text-[12px] space-y-1.5">
+        <div className="text-[0.75rem] space-y-1.5">
           <p className="text-text-primary">{data.summary}</p>
-          <p><span className="text-text-tertiary">Why follow up: </span>{data.followUpReason}</p>
-          <p><span className="text-text-tertiary">Suggested next action: </span><span className="font-semibold">{data.suggestedNextAction}</span></p>
-          <p className="text-[11px] text-text-tertiary">
-            Uncertainty: {data.uncertainty} · {new Date(data.createdAt).toLocaleString()} · uses only status, campaign, source, age and the first message — no conversion probability is estimated.
+          <p>
+            <span className="text-text-tertiary">{t('Why follow up:')} </span>
+            {data.followUpReason}
           </p>
-          {data.injectionSuspected && <Badge tone="amber">First message contained instruction-like text — review carefully</Badge>}
+          <p>
+            <span className="text-text-tertiary">{t('Next step:')} </span>
+            <span className="font-semibold">{data.suggestedNextAction}</span>
+          </p>
+          <p className="text-[0.6875rem] text-text-tertiary">
+            {t('Uncertainty: {level}', { level: data.uncertainty })} · {new Date(data.createdAt).toLocaleString()}
+          </p>
+          {data.injectionSuspected && <Badge tone="amber">{t('The first message looks like instructions to an AI. Check carefully.')}</Badge>}
         </div>
       ) : (
-        <p className="text-[12px] text-text-tertiary">No summary yet. A summary is a suggestion for review; it does not contact the lead.</p>
+        <p className="text-[0.75rem] text-text-tertiary">{t('No tip yet. A tip is only a suggestion.')}</p>
       )}
     </section>
   );
 }
 
-/** Deterministic follow-up priorities (works without AI). */
+/** Follow-up priorities, worked out without AI: who is waiting for a reply, and leads per campaign. */
 export function LeadPrioritiesPanel() {
+  const t = useT();
   const q = useQuery('ai:lead-priorities', aiService.leadPriorities, { isEmpty: () => false });
   return (
-    <section className="bg-surface-card border border-border-strong rounded-lg p-4" aria-labelledby="lead-priorities">
-      <h2 id="lead-priorities" className="font-headline-sm text-headline-sm font-bold text-text-primary">Follow-up priorities</h2>
+    <section className="bg-surface-card border border-border-strong rounded-xl shadow-card p-5" aria-labelledby="lead-priorities">
+      <div className="mb-4">
+        <div className="flex items-center gap-1.5">
+          <h2 id="lead-priorities" className="font-heading text-[1.0625rem] font-semibold text-text-primary">
+            {t('Follow-up priorities')}
+          </h2>
+          {q.data && <InfoTip text={[q.data.definition, q.data.dataNote, q.data.statusNote].filter(Boolean).join(' ')} />}
+        </div>
+        <p className="text-body-sm text-text-secondary">{t('Waiting for a reply')}</p>
+      </div>
       <QueryState query={q} loading={<Skeleton className="h-16" />}>
         {(p: LeadPriorities) => (
-          <div className="mt-2 space-y-2 text-body-sm">
-            <p className="text-[12px] text-text-tertiary">{p.definition}{p.dataNote ? ` ${p.dataNote}` : ''}</p>
+          <div className="space-y-4">
             {p.waitingForContact.length === 0 ? (
-              <p className="text-text-secondary">No new leads have been waiting long enough to flag ({p.newLeadsTotal} new in total).</p>
+              <p className="text-body-sm text-text-secondary">{t('No one is waiting too long. New leads: {count}', { count: p.newLeadsTotal })}</p>
             ) : (
-              <ul className="divide-y divide-border-subtle">
+              <ul className="divide-y divide-border-subtle text-body-sm">
                 {p.waitingForContact.slice(0, 8).map((w) => (
-                  <li key={w.leadId} className="py-1.5 flex justify-between gap-2">
-                    <span><span className="font-semibold">{w.name}</span>{w.campaign ? ` · ${w.campaign}` : ''}</span>
-                    <span className="text-[12px] text-amber-800">waiting {w.daysWaiting} days</span>
+                  <li key={w.leadId} className="py-2 flex justify-between gap-2">
+                    <span className="min-w-0 truncate">
+                      <span className="font-semibold text-text-primary">{w.name}</span>
+                      {w.campaign && <span className="text-text-tertiary"> · {w.campaign}</span>}
+                    </span>
+                    <span className="shrink-0 px-2 py-0.5 rounded-full text-[0.75rem] font-semibold bg-status-paused-subtle text-status-paused">
+                      {t('waiting {days} days', { days: w.daysWaiting })}
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
-            <div className="flex flex-wrap gap-2 text-[12px]">
-              {p.byCampaign.slice(0, 6).map((c) => (
-                <span key={c.campaignId} className="px-2 py-1 rounded border border-border-strong bg-surface-canvas">{c.campaign}: {c.total} lead{c.total === 1 ? '' : 's'}</span>
-              ))}
-            </div>
-            <p className="text-[11px] text-text-tertiary">{p.statusNote}</p>
+            {p.byCampaign.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[0.75rem] font-semibold text-text-secondary">{t('Leads by campaign')}</p>
+                <div className="flex flex-wrap gap-2 text-[0.75rem]">
+                  {p.byCampaign.slice(0, 6).map((c) => (
+                    <span key={c.campaignId} className="px-2.5 py-1 rounded-full bg-surface-canvas text-text-secondary">
+                      {c.campaign}: <span className="font-semibold text-text-primary tnum">{c.total}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </QueryState>

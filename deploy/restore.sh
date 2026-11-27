@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Restore an InstaBoard backup into a database and verify it.
+# Restore an SocialBoard backup into a database and verify it.
 #
-#   deploy/restore.sh backups/instaboard-20261011T120000Z.dump                 # → restores into instaboard_restore_check
-#   deploy/restore.sh FILE --target-db instaboard_staging
-#   deploy/restore.sh FILE --target-db instaboard --overwrite-live             # DANGER: replaces the live database
+#   deploy/restore.sh backups/socialboard-20261011T120000Z.dump                 # → restores into socialboard_restore_check
+#   deploy/restore.sh FILE --target-db socialboard_staging
+#   deploy/restore.sh FILE --target-db socialboard --overwrite-live             # DANGER: replaces the live database
 #
 # Default target is a separate verification database so a restore test never touches live data. Restoring over the
 # live database requires --overwrite-live AND typing the database name; stop api/worker/beat first.
@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ -f deploy/.env.production ]]; then set -a; . deploy/.env.production; set +a; fi
 FILE="${1:?usage: deploy/restore.sh BACKUP_FILE [--target-db NAME] [--overwrite-live]}"; shift || true
-TARGET="instaboard_restore_check"
+TARGET="socialboard_restore_check"
 OVERWRITE_LIVE=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -21,9 +21,9 @@ while [[ $# -gt 0 ]]; do
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
-CONTAINER="${DB_CONTAINER:-instaboard-prod-db-1}"
-USER_NAME="${PG_USER:-${POSTGRES_USER:-instaboard}}"
-LIVE_DB="${PG_DB:-${POSTGRES_DB:-instaboard}}"
+CONTAINER="${DB_CONTAINER:-socialboard-prod-db-1}"
+USER_NAME="${PG_USER:-${POSTGRES_USER:-socialboard}}"
+LIVE_DB="${PG_DB:-${POSTGRES_DB:-socialboard}}"
 
 [[ -s "$FILE" ]] || { echo "backup file not found or empty: $FILE" >&2; exit 1; }
 if [[ -f "$FILE.sha256" ]]; then ( cd "$(dirname "$FILE")" && sha256sum -c "$(basename "$FILE").sha256" ); fi

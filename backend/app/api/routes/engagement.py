@@ -49,7 +49,7 @@ def sentiment_trend(db: DB):
     return svc.sentiment_trend(db)
 
 
-@comments.post("/bulk", response_model=s.UpdatedCountOut, summary="Bulk triage status (InstaBoard only; nothing is posted to Instagram)")
+@comments.post("/bulk", response_model=s.UpdatedCountOut, summary="Bulk triage status (SocialBoard only; nothing is posted to Instagram)")
 def bulk_status(db: DB, body: s.CommentBulkIn, _perm=require("write")):
     return commit(db, svc.bulk_comment_status(db, body))
 
@@ -263,6 +263,11 @@ def invite_member(db: DB, body: TeamInviteIn, request: Request, _perm=require("t
 @team.patch("/{member_id}", response_model=cs.TeamMemberOut)
 def update_member(db: DB, body: TeamAccessIn, member_id: str = IdPath(), _perm=require("team:manage")):
     return commit(db, svc.update_member_access(db, member_id, body))
+
+
+@team.post("/{member_id}/approve", response_model=cs.TeamMemberOut, summary="Approve a pending self sign-up (joins as Viewer)")
+def approve_member(db: DB, member_id: str = IdPath(), _perm=require("team:manage")):
+    return commit(db, svc.approve_member(db, member_id))
 
 
 @team.delete("/{member_id}", response_model=dict[str, str])

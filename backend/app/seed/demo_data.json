@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "description": "Eko InstaBoard DEMONSTRATION dataset exported from frontend/src/data. Not live Instagram data.",
+    "description": "Eko SocialBoard DEMONSTRATION dataset exported from frontend/src/data. Not live Instagram data.",
     "source": "frontend/scripts/export-demo-data.ts"
   },
   "workspace": {
@@ -21,13 +21,13 @@
     },
     "lastSyncedLabel": "Synced 12m ago"
   },
-  "currentUserId": "usr-priya",
+  "currentUserId": "usr-mansi",
   "teamMembers": [
     {
-      "id": "usr-priya",
-      "name": "Priya Sharma",
-      "email": "priya.sharma@eko.example",
-      "role": "Growth Lead",
+      "id": "usr-mansi",
+      "name": "Mansi Kanchan",
+      "email": "mansi.kanchan.intern@eko.co.in",
+      "role": "Admin",
       "access": "Owner",
       "status": "active",
       "lastActive": "Active now"
@@ -5065,7 +5065,7 @@
             "title": "Shift ₹25,000 promotional budget from low-performing carousel posts to boost the top-performing Reel.",
             "tag": "Budget Optimization: 4x ROAS Delta",
             "tagTone": "primary",
-            "description": "Re-allocate Meta Ads Manager budget to a custom lookalike audience modeled after Hindi video viewers (manual step — not executed by InstaBoard)."
+            "description": "Re-allocate Meta Ads Manager budget to a custom lookalike audience modeled after Hindi video viewers (manual step — not executed by SocialBoard)."
           }
         ],
         "quickLinks": [
@@ -5097,7 +5097,7 @@
           "cmt-91715"
         ],
         "audit": {
-          "operator": "Priya Sharma (Growth Lead)",
+          "operator": "Mansi Kanchan (Admin)",
           "trigger": "Demo dataset snapshot (no Graph API sync)",
           "modelVersion": "Eko-Intelligence-v4.2.1",
           "lastCheck": "Oct 31, 2024 10:14 AM IST (demo)"
@@ -5230,7 +5230,7 @@
           "cmt-91493"
         ],
         "audit": {
-          "operator": "Priya Sharma (Growth Lead)",
+          "operator": "Mansi Kanchan (Admin)",
           "trigger": "Demo dataset snapshot (no Graph API sync)",
           "modelVersion": "Eko-Intelligence-v4.2.1",
           "lastCheck": "Oct 31, 2024 10:14 AM IST (demo)"
@@ -5317,7 +5317,7 @@
           }
         ],
         "audit": {
-          "operator": "Priya Sharma (Growth Lead)",
+          "operator": "Mansi Kanchan (Admin)",
           "trigger": "Demo dataset snapshot (no Graph API sync)",
           "modelVersion": "Eko-Intelligence-v4.2.1",
           "lastCheck": "Oct 31, 2024 10:14 AM IST (demo)"
@@ -5405,7 +5405,7 @@
             "title": "Keep the campaign paused until the new creative is approved.",
             "tag": "Human decision",
             "tagTone": "primary",
-            "description": "InstaBoard does not pause or resume Instagram campaigns automatically."
+            "description": "SocialBoard does not pause or resume Instagram campaigns automatically."
           }
         ],
         "quickLinks": [
@@ -5424,7 +5424,7 @@
           "primaryContentId": "banking-services-near-you"
         },
         "audit": {
-          "operator": "Priya Sharma (Growth Lead)",
+          "operator": "Mansi Kanchan (Admin)",
           "trigger": "Demo dataset snapshot (no Graph API sync)",
           "modelVersion": "Eko-Intelligence-v4.2.1",
           "lastCheck": "Oct 31, 2024 10:14 AM IST (demo)"
@@ -5479,7 +5479,7 @@
           "cmt-91622"
         ],
         "audit": {
-          "operator": "Priya Sharma (Growth Lead)",
+          "operator": "Mansi Kanchan (Admin)",
           "trigger": "Demo dataset snapshot (no Graph API sync)",
           "modelVersion": "Eko-Intelligence-v4.2.1",
           "lastCheck": "Oct 31, 2024 10:14 AM IST (demo)"
@@ -6212,14 +6212,14 @@
       ],
       "schedule": "monthly",
       "recipients": [
-        "priya.sharma@eko.example",
+        "mansi.kanchan.intern@eko.co.in",
         "rahul.verma@eko.example"
       ],
       "status": "ready",
       "icon": "summarize",
       "generatedAt": "2024-10-31T09:15:00",
       "generatedLabel": "Oct 31, 2024 09:15 AM IST",
-      "createdBy": "Priya Sharma"
+      "createdBy": "Mansi Kanchan"
     },
     {
       "id": "rep-2024-878",
@@ -6462,14 +6462,14 @@
       ],
       "schedule": "weekly",
       "recipients": [
-        "priya.sharma@eko.example"
+        "mansi.kanchan.intern@eko.co.in"
       ],
       "status": "scheduled",
       "icon": "event_repeat",
       "generatedAt": "2024-10-27T09:00:00",
       "generatedLabel": "Created Oct 27, 2024",
       "nextRunLabel": "Mon, Nov 04, 2024 09:00 AM IST",
-      "createdBy": "Priya Sharma"
+      "createdBy": "Mansi Kanchan"
     },
     {
       "id": "rep-2024-882",
@@ -6682,7 +6682,7 @@
         "module": "Report detail",
         "emphasis": "strong"
       },
-      "actorId": "usr-priya",
+      "actorId": "usr-mansi",
       "accountId": "acc-ekoindia",
       "outcome": "success",
       "responseStatus": "200 OK (0.34s)",
@@ -6690,7 +6690,7 @@
       "payload": {
         "event_id": "EVT_REP_2024_884_GEN",
         "type": "REPORT_EXPORT_COMPLETED",
-        "actor": "Priya Sharma",
+        "actor": "Mansi Kanchan",
         "resource": "#REP-2024-884",
         "campaign_id": "sbi-csp-october",
         "format": [
@@ -6821,7 +6821,7 @@
         "to": "/leads?lead=lead-ramesh-maurya",
         "module": "Lead record"
       },
-      "actorId": "usr-priya",
+      "actorId": "usr-mansi",
       "accountId": "acc-ekoindia",
       "outcome": "success",
       "responseStatus": "201 Created (0.21s)",
@@ -7463,13 +7463,13 @@
       "kindIconClass": "text-tertiary",
       "title": "Workspace Invitation Created",
       "summary": "Invited Kavya Nair (Lead Operations) to the workspace with Viewer access.",
-      "narrative": "Priya Sharma invited Kavya Nair (Lead Operations) with Viewer access. The invitation is pending acceptance; invite emails are not sent in this prototype.",
+      "narrative": "Mansi Kanchan invited Kavya Nair (Lead Operations) with Viewer access. The invitation is pending acceptance; invite emails are not sent in this prototype.",
       "target": {
         "label": "Kavya Nair",
         "to": "/settings?tab=workspace",
         "module": "Workspace & Team"
       },
-      "actorId": "usr-priya",
+      "actorId": "usr-mansi",
       "outcome": "success",
       "responseStatus": "201 Created (0.18s)",
       "origin": "203.0.113.18 (Chrome 130 · macOS)",
@@ -7913,7 +7913,7 @@
       "kindIconClass": "text-tertiary",
       "title": "Festival Campaign Scheduled",
       "summary": "Eko Kiosk Festival Drive scheduled to start Nov 01, 2024.",
-      "narrative": "Rahul Verma scheduled the Eko Kiosk Festival Drive to begin on Nov 01, 2024. Scheduling is tracked in InstaBoard only — nothing is published to Instagram.",
+      "narrative": "Rahul Verma scheduled the Eko Kiosk Festival Drive to begin on Nov 01, 2024. Scheduling is tracked in SocialBoard only — nothing is published to Instagram.",
       "target": {
         "label": "Camp: Kiosk Festival",
         "to": "/campaigns/eko-kiosk-festival-drive",
@@ -8377,13 +8377,13 @@
       "kindIconClass": "text-status-completed",
       "title": "Lead Status Changed",
       "summary": "Sunita Devi (Muzaffarpur, BR) moved from New to Contacted after callback.",
-      "narrative": "Priya Sharma moved Sunita Devi from New to Contacted after a callback about opening a CSP at her shop.",
+      "narrative": "Mansi Kanchan moved Sunita Devi from New to Contacted after a callback about opening a CSP at her shop.",
       "target": {
         "label": "Lead: Sunita D.",
         "to": "/leads?lead=lead-sunita-devi",
         "module": "Lead record"
       },
-      "actorId": "usr-priya",
+      "actorId": "usr-mansi",
       "accountId": "acc-ekoindia",
       "outcome": "success",
       "responseStatus": "200 OK (0.10s)",
@@ -10088,7 +10088,7 @@
       "kindIconClass": "text-status-active",
       "title": "Campaign Activated",
       "summary": "Financial Literacy Week activated for tracking.",
-      "narrative": "Ananya Iyer activated Financial Literacy Week for performance and lead tracking in InstaBoard.",
+      "narrative": "Ananya Iyer activated Financial Literacy Week for performance and lead tracking in SocialBoard.",
       "target": {
         "label": "Camp: Fin. Literacy",
         "to": "/campaigns/financial-literacy-week",
@@ -11174,13 +11174,13 @@
       "kindIconClass": "text-tertiary",
       "title": "Instagram Account Linked",
       "summary": "Creator account @ekomitracare linked to the workspace with 3 scopes.",
-      "narrative": "Priya Sharma linked creator account @ekomitracare with instagram_basic, instagram_manage_insights and instagram_manage_comments scopes (sample record).",
+      "narrative": "Mansi Kanchan linked creator account @ekomitracare with instagram_basic, instagram_manage_insights and instagram_manage_comments scopes (sample record).",
       "target": {
         "label": "@ekomitracare",
         "to": "/accounts/acc-ekomitracare",
         "module": "Instagram account"
       },
-      "actorId": "usr-priya",
+      "actorId": "usr-mansi",
       "accountId": "acc-ekomitracare",
       "outcome": "success",
       "responseStatus": "200 OK (1.12s)",
@@ -11434,13 +11434,13 @@
       "kindIconClass": "text-text-secondary",
       "title": "Telemetry Retention Policy Set",
       "summary": "Telemetry data retention policy set to 365 days (rolling audit telemetry).",
-      "narrative": "Priya Sharma set the telemetry data retention policy to 365 rolling days.",
+      "narrative": "Mansi Kanchan set the telemetry data retention policy to 365 rolling days.",
       "target": {
         "label": "Sys/Retention",
         "to": "/settings?tab=data-sync",
         "module": "Data synchronization settings"
       },
-      "actorId": "usr-priya",
+      "actorId": "usr-mansi",
       "outcome": "success",
       "responseStatus": "200 OK (0.08s)",
       "origin": "203.0.113.18 (Chrome 129 · macOS)",
@@ -11467,13 +11467,13 @@
       "kindIconClass": "text-tertiary",
       "title": "Primary Business Account Linked",
       "summary": "Business account @ekoindia linked as the primary workspace account with 4 scopes.",
-      "narrative": "Priya Sharma linked business account @ekoindia as the primary workspace account (sample record).",
+      "narrative": "Mansi Kanchan linked business account @ekoindia as the primary workspace account (sample record).",
       "target": {
         "label": "@ekoindia",
         "to": "/accounts/acc-ekoindia",
         "module": "Instagram account"
       },
-      "actorId": "usr-priya",
+      "actorId": "usr-mansi",
       "accountId": "acc-ekoindia",
       "outcome": "success",
       "responseStatus": "200 OK (1.30s)",
@@ -11656,7 +11656,7 @@
     {
       "scope": "instagram_manage_comments",
       "mandatory": true,
-      "connectDescription": "Ingest comments for automated NLP sentiment scoring, intent classification, and lead triage in Eko InstaBoard.",
+      "connectDescription": "Ingest comments for automated NLP sentiment scoring, intent classification, and lead triage in Eko SocialBoard.",
       "detailDescription": "Stream comment webhooks, sentiment moderation, and engagement indexing."
     },
     {

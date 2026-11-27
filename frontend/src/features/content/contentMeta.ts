@@ -1,11 +1,12 @@
+import { msg, type Translate } from '@/i18n/I18nContext';
 import type { ContentItem, ContentType } from '@/types/domain';
 
-/** Display metadata per content format (badge colours copied from the Content Library export). */
+/** Display metadata per content format. `label` / `plural` are English keys: render them with t(). */
 export const contentTypeMeta: Record<ContentType, { label: string; plural: string; icon: string; badge: string }> = {
-  reel: { label: 'Reel', plural: 'Reels', icon: 'movie', badge: 'bg-purple-50 text-purple-700 border-purple-200' },
-  post: { label: 'Post', plural: 'Posts', icon: 'image', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  carousel: { label: 'Carousel', plural: 'Carousels', icon: 'photo_library', badge: 'bg-blue-50 text-blue-700 border-blue-200' },
-  story: { label: 'Story', plural: 'Stories', icon: 'amp_stories', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
+  reel: { label: msg('Reel'), plural: msg('Reels'), icon: 'movie', badge: 'bg-purple-900/40 text-purple-300 border-purple-800' },
+  post: { label: msg('Post'), plural: msg('Posts'), icon: 'image', badge: 'bg-emerald-900/40 text-emerald-300 border-emerald-800' },
+  carousel: { label: msg('Carousel'), plural: msg('Carousels'), icon: 'photo_library', badge: 'bg-sky-900/40 text-sky-300 border-sky-800' },
+  story: { label: msg('Story'), plural: msg('Stories'), icon: 'amp_stories', badge: 'bg-rose-900/40 text-rose-300 border-rose-800' },
 };
 
 export const contentTypeOrder: ContentType[] = ['reel', 'post', 'carousel', 'story'];
@@ -20,9 +21,9 @@ export function formatDuration(sec: number | undefined): string {
 }
 
 /** Small overlay label on thumbnails: duration for video, slide count for carousels. */
-export function thumbnailLabel(item: ContentItem): string {
-  if (item.type === 'carousel') return `${item.slides ?? 0} slides`;
-  if (item.type === 'post') return 'Image';
+export function thumbnailLabel(item: ContentItem, t: Translate): string {
+  if (item.type === 'carousel') return t('{count} slides', { count: item.slides ?? 0 });
+  if (item.type === 'post') return t('Image');
   return formatDuration(item.durationSec);
 }
 

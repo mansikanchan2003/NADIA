@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Overlay';
 import { Notice } from '@/components/ui/Misc';
+import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { useMutation } from '@/hooks/useMutation';
 import { useQuery } from '@/hooks/useQuery';
+import { msg, useT } from '@/i18n/I18nContext';
 import { cn, formatNumber } from '@/lib/format';
 import { accountService } from '@/services/accounts';
 import { campaignService, type NewCampaignInput } from '@/services/campaigns';
@@ -14,6 +16,7 @@ import { AccountFields, AudienceFields, BasicsFields } from './CampaignFormField
 import {
   campaignDurationLabel,
   emptyCampaignForm,
+  OBJECTIVE_LABEL,
   optionalNumber,
   parseHashtags,
   validateCampaignForm,
@@ -21,21 +24,17 @@ import {
   type CampaignFormValues,
 } from './campaignUtils';
 
-const STEPS = [
-  { tab: '1. Basics', title: 'Campaign Basics' },
-  { tab: '2. Account', title: 'Account & Tracking' },
-  { tab: '3. Audience', title: 'Audience Targeting' },
-  { tab: '4. Review', title: 'Review & Save' },
-];
+const STEPS = [msg('Basics'), msg('Account'), msg('Audience'), msg('Check & save')];
 
 const STEP1_FIELDS: Array<keyof CampaignFormValues> = ['name', 'startDate', 'endDate', 'budget', 'leadGoal'];
 
-/** Global "New Campaign" wizard (sidebar / dashboard / campaigns page). State resets every time it closes. */
+/** Global "New campaign" wizard (sidebar / dashboard / campaigns page). State resets every time it closes. */
 export function CreateCampaignModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return open ? <CampaignWizard onClose={onClose} /> : null;
 }
 
 function CampaignWizard({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const toast = useToast();
   const navigate = useNavigate();
   const accountsQ = useQuery('accounts:list', accountService.list);
@@ -95,13 +94,13 @@ function CampaignWizard({ onClose }: { onClose: () => void }) {
       status,
     });
     if (!created) {
-      toast({ tone: 'error', title: 'Could not save the campaign', description: 'Please try again.' });
+      toast({ tone: 'error', title: t('Could not save the campaign'), description: t('Please try again.') });
       return;
     }
     toast({
       tone: 'demo',
-      title: status === 'draft' ? `Draft "${created.name}" saved` : `"${created.name}" scheduled`,
-      description: 'Saved in InstaBoard only — nothing was created or published on Instagram.',
+      title: status === 'draft' ? t('Draft "{name}" saved', { name: created.name }) : t('"{name}" scheduled', { name: created.name }),
+      description: t('Saved in SocialBoard only. Nothing was posted to Instagram.'),
     });
     onClose();
     navigate(`/campaigns/${created.id}`);
@@ -113,23 +112,23 @@ function CampaignWizard({ onClose }: { onClose: () => void }) {
   const footer = (
     <div className="w-full flex items-center justify-between gap-2 flex-wrap">
       <Button size="sm" onClick={back} disabled={step === 1 || create.isPending}>
-        Back
+        {t('Back')}
       </Button>
       <div className="flex items-center gap-2 flex-wrap">
         <Button size="sm" variant="ghost" onClick={onClose} disabled={create.isPending}>
-          Cancel
+          {t('Cancel')}
         </Button>
         {step < STEPS.length ? (
           <Button size="sm" variant="primary" onClick={next}>
-            Next Step →
+            {t('Next')} →
           </Button>
         ) : (
           <>
             <Button size="sm" onClick={() => save('draft')} loading={create.isPending} icon="draft">
-              Save as Draft
+              {t('Save as draft')}
             </Button>
             <Button size="sm" variant="primary" onClick={() => save('scheduled')} loading={create.isPending} icon="event">
-              Schedule Campaign
+              {t('Schedule')}
             </Button>
           </>
         )}
@@ -138,22 +137,22 @@ function CampaignWizard({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <Modal open onClose={onClose} size="lg" title="Create New Instagram Campaign" subtitle={`Step ${step} of ${STEPS.length}: ${STEPS[step - 1].title}`} footer={footer}>
-      <ol className="grid grid-cols-4 border-b border-border-strong text-center text-[11px] font-semibold -mx-5 -mt-4 mb-5" aria-label="Wizard progress">
+    <Modal open onClose={onClose} size="lg" title={t('New campaign')} subtitle={t('Step {step} of {total}: {name}', { step, total: STEPS.length, name: t(STEPS[step - 1]) })} footer={footer}>
+      <ol className="grid grid-cols-4 border-b border-border-strong text-center text-[0.6875rem] font-semibold -mx-5 -mt-4 mb-5" aria-label={t('Steps')}>
         {STEPS.map((s, i) => {
           const n = i + 1;
           return (
             <li
-              key={s.tab}
+              key={s}
               aria-current={n === step ? 'step' : undefined}
               className={cn(
                 'py-2',
-                n < step && 'bg-emerald-50 text-status-active font-bold border-b-2 border-emerald-500',
-                n === step && 'bg-amber-50 text-text-primary font-bold border-b-2 border-primary-container',
+                n < step && 'bg-emerald-900/40 text-status-active font-bold border-b-2 border-emerald-500',
+                n === step && 'bg-amber-900/40 text-text-primary font-bold border-b-2 border-primary-container',
                 n > step && 'text-text-tertiary',
               )}
             >
-              {s.tab}
+              {n}. {t(s)}
             </li>
           );
         })}
@@ -167,10 +166,10 @@ function CampaignWizard({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="space-y-4">
             <AccountFields values={values} errors={errors} onChange={onChange} accounts={accounts} />
-            <Notice tone="demo" title="Linking content">
-              Reels and posts are attributed to this campaign once they use its tracking hashtags. Attaching existing Instagram media needs the Instagram backend, which
-              this prototype does not have.
-            </Notice>
+            <p className="text-body-sm text-text-secondary flex items-center gap-1.5">
+              <Icon name="tag" className="text-[1rem] text-text-tertiary" />
+              {t('Posts join the campaign when they use its hashtags.')}
+            </p>
           </div>
         ))}
 
@@ -178,22 +177,22 @@ function CampaignWizard({ onClose }: { onClose: () => void }) {
 
       {step === 4 && (
         <div className="space-y-3">
-          <dl className="p-3.5 rounded bg-surface-canvas border border-border-strong space-y-2 text-[12px]">
-            <ReviewRow label="Campaign">{values.name.trim()}</ReviewRow>
-            <ReviewRow label="Objective">{values.objective}</ReviewRow>
-            <ReviewRow label="Dates">{values.startDate || values.endDate ? campaignDurationLabel({ startDate: values.startDate || null, endDate: values.endDate || null }) : 'Not set (required to schedule)'}</ReviewRow>
-            <ReviewRow label="Account">{account ? `${account.displayName} (@${account.handle})` : '—'}</ReviewRow>
-            <ReviewRow label="Target States">{values.targetRegions.length ? values.targetRegions.join(', ') : 'All regions'}</ReviewRow>
-            <ReviewRow label="Age Demographic">{values.primaryAgeGroup || 'Not specified'}</ReviewRow>
-            <ReviewRow label="Hashtags">{tags.length ? tags.join(' ') : 'None'}</ReviewRow>
-            <ReviewRow label="Budget">{values.budget ? `₹${formatNumber(Number(values.budget))}` : 'Not set'}</ReviewRow>
-            <ReviewRow label="Target Lead Goal" highlight>
-              {values.leadGoal ? `${formatNumber(Number(values.leadGoal))} leads` : 'Not set'}
+          <dl className="p-4 rounded-xl bg-surface-canvas space-y-2.5 text-body-sm">
+            <ReviewRow label={t('Name')}>{values.name.trim()}</ReviewRow>
+            <ReviewRow label={t('Goal')}>{t(OBJECTIVE_LABEL[values.objective])}</ReviewRow>
+            <ReviewRow label={t('Dates')}>
+              {values.startDate || values.endDate ? campaignDurationLabel({ startDate: values.startDate || null, endDate: values.endDate || null }, t) : t('Not set (needed to schedule)')}
+            </ReviewRow>
+            <ReviewRow label={t('Account')}>{account ? `${account.displayName} (@${account.handle})` : '—'}</ReviewRow>
+            <ReviewRow label={t('States')}>{values.targetRegions.length ? values.targetRegions.join(', ') : t('All states')}</ReviewRow>
+            <ReviewRow label={t('Age group')}>{values.primaryAgeGroup ? t(values.primaryAgeGroup) : t('Not set')}</ReviewRow>
+            <ReviewRow label={t('Hashtags')}>{tags.length ? tags.join(' ') : t('None')}</ReviewRow>
+            <ReviewRow label={t('Budget')}>{values.budget ? `₹${formatNumber(Number(values.budget))}` : t('Not set')}</ReviewRow>
+            <ReviewRow label={t('Lead target')} highlight>
+              {values.leadGoal ? formatNumber(Number(values.leadGoal)) : t('Not set')}
             </ReviewRow>
           </dl>
-          <Notice tone="demo" title="Saved in InstaBoard only">
-            Save as Draft or Schedule stores this campaign in the prototype. Nothing is created or published on Instagram and no comment monitoring is started.
-          </Notice>
+          <Notice tone="demo">{t('Saved in SocialBoard only. Nothing is posted to Instagram.')}</Notice>
         </div>
       )}
     </Modal>
@@ -203,8 +202,8 @@ function CampaignWizard({ onClose }: { onClose: () => void }) {
 function ReviewRow({ label, children, highlight }: { label: string; children: ReactNode; highlight?: boolean }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-text-secondary shrink-0">{label}:</dt>
-      <dd className={cn('font-bold text-right min-w-0 break-words', highlight ? 'text-primary' : 'text-text-primary')}>{children}</dd>
+      <dt className="text-text-secondary shrink-0">{label}</dt>
+      <dd className={cn('font-semibold text-right min-w-0 break-words', highlight ? 'text-primary' : 'text-text-primary')}>{children}</dd>
     </div>
   );
 }

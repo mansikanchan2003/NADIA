@@ -1,6 +1,6 @@
 """Request bodies for write endpoints (mirror the frontend service payloads).
 
-Writes only change InstaBoard's own database. Nothing is published to Instagram, no message or
+Writes only change SocialBoard's own database. Nothing is published to Instagram, no message or
 email is sent, and no Meta / AI provider is contacted.
 """
 
@@ -28,7 +28,7 @@ DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
 
 
 class CampaignCreateIn(StrictInput):
-    """POST /campaigns (frontend ``NewCampaignInput``). Saved as a draft / schedule in InstaBoard only."""
+    """POST /campaigns (frontend ``NewCampaignInput``). Saved as a draft / schedule in SocialBoard only."""
 
     name: str = Field(min_length=3, max_length=200)
     objective: ObjectiveLiteral
@@ -82,11 +82,16 @@ class LeadPatchIn(StrictInput):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     location: str | None = Field(default=None, max_length=120)
     phone_masked: str | None = Field(default=None, max_length=40)
+    # Qualification inputs (rules of 2026-11-18); null clears. The status is recomputed on every update.
+    pincode: str | None = Field(default=None, pattern=r"^\d{6}$")
+    education_answer: str | None = Field(default=None, max_length=200)
+    can_invest: bool | None = None
+    esaf_response: Literal["yes", "no"] | None = None
 
     @model_validator(mode="after")
     def _not_empty(self) -> LeadPatchIn:
         if not self.model_fields_set:
-            raise ValueError("Provide at least one of: status, notes, name, location, phoneMasked")
+            raise ValueError("Provide at least one of: status, notes, name, location, phoneMasked, pincode, educationAnswer, canInvest, esafResponse")
         if "status" in self.model_fields_set and self.status is None:
             raise ValueError("status cannot be null")
         if "name" in self.model_fields_set and self.name is None:

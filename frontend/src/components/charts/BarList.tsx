@@ -19,7 +19,7 @@ export function BarList({
     <ul className={cn('space-y-2.5', className)}>
       {items.map((i) => (
         <li key={i.label}>
-          <div className="flex items-center justify-between gap-2 text-[12px] mb-1">
+          <div className="flex items-center justify-between gap-2 text-[0.75rem] mb-1">
             <span className="text-text-primary font-medium truncate">
               {i.label}
               {i.sublabel && <span className="text-text-tertiary font-normal ml-1">{i.sublabel}</span>}

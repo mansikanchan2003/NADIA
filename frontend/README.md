@@ -1,4 +1,4 @@
-# InstaBoard frontend
+# SocialBoard frontend
 
 ```bash
 npm install

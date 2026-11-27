@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { DemoBadge, leadStatusLabel } from '@/components/ui/Badge';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, QueryState, Skeleton } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
@@ -13,6 +14,7 @@ import { emptyLeadFilters, LeadsFilters, type LeadFilters } from '@/features/lea
 import { LeadsTable, type LeadSortKey } from '@/features/leads/LeadsTable';
 import { contentSourceLabel, downloadTextFile, leadsToCsv, minutesAgo, type LeadRow } from '@/features/leads/leadUtils';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useT } from '@/i18n/I18nContext';
 import { useQuery } from '@/hooks/useQuery';
 import { useTable } from '@/hooks/useTable';
 import { campaignService } from '@/services/campaigns';
@@ -26,9 +28,10 @@ const accessors: Record<LeadSortKey, (r: LeadRow) => string | number> = {
   lastContact: (r) => -minutesAgo(r.lastContact),
 };
 
-/** Leads — "Campaign Leads Management" (view-leads + leadDrawer of the campaign-intelligence export). */
+/** Leads: four numbers, follow-up list (api mode), the leads table and the lead drawer. */
 export default function LeadsPage() {
-  useDocumentTitle('Leads');
+  const t = useT();
+  useDocumentTitle(t('Leads'));
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const selectedLeadId = params.get('lead');
@@ -57,6 +60,7 @@ export default function LeadsPage() {
         (!q || r.name.toLowerCase().includes(q) || r.handle.toLowerCase().includes(q) || r.location.toLowerCase().includes(q)) &&
         (filters.status === 'all' || r.status === filters.status) &&
         (filters.campaignId === 'all' || r.campaignId === filters.campaignId) &&
+        (filters.fit === 'all' || (filters.fit === 'unchecked' ? !r.qualificationStatus : r.qualificationStatus === filters.fit)) &&
         (!contentFilter || r.contentId === contentFilter),
     );
   }, [rows, filters, contentFilter]);
@@ -84,16 +88,16 @@ export default function LeadsPage() {
     });
   };
 
-  const hasActiveFilters = filters.search !== '' || filters.status !== 'all' || filters.campaignId !== 'all' || !!contentFilter;
+  const hasActiveFilters = filters.search !== '' || filters.status !== 'all' || filters.campaignId !== 'all' || filters.fit !== 'all' || !!contentFilter;
   const contentChip = contentFilter ? (content.data?.find((c) => c.id === contentFilter)?.title ?? contentFilter) : null;
 
   const exportCsv = () => {
     const visible = table.allRows;
-    downloadTextFile('instaboard-leads-demo.csv', leadsToCsv(visible, leadStatusLabel));
+    downloadTextFile('socialboard-leads-demo.csv', leadsToCsv(visible, leadStatusLabel));
     toast({
       tone: 'demo',
-      title: `Exported ${visible.length} lead${visible.length === 1 ? '' : 's'} to CSV`,
-      description: 'Demo data generated in your browser from the leads currently shown — not a CRM export.',
+      title: t('Exported leads: {count}', { count: visible.length }),
+      description: t('Made in your browser from the leads shown. Not a CRM export.'),
     });
   };
 
@@ -102,26 +106,27 @@ export default function LeadsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Campaign Leads Management"
-        description="Track potential CSP applicants captured via Instagram video engagement"
+        title={t('Leads')}
+        description={t('People who want to become agents.')}
         className="md:items-center"
         actions={
           <Button icon="download" onClick={exportCsv} disabled={leads.status !== 'success' || table.total === 0}>
-            Export CSV
+            {t('Export')}
           </Button>
         }
       />
 
-      <QueryState query={summary} loading={<LeadKpisSkeleton />} error={(err, retry) => <ErrorState title="Unable to load pipeline summary" error={err} onRetry={retry} />}>
+      <QueryState query={summary} loading={<LeadKpisSkeleton />} error={(err, retry) => <ErrorState title={t('Could not load lead numbers')} error={err} onRetry={retry} />}>
         {(s) => <LeadKpis summary={s} />}
       </QueryState>
       {!isDemoMode && <LeadPrioritiesPanel />}
 
-      <section className="bg-surface-card border border-border-strong rounded-lg overflow-hidden" aria-label="Leads">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border-strong bg-surface-canvas">
-          <p className="text-body-sm text-text-secondary">
-            Showing a sample of recent leads. KPI cards above are totals for the reporting period (Oct 1 – Oct 31, 2024).
-          </p>
+      <section className="bg-surface-card border border-border-strong rounded-xl shadow-card overflow-hidden" aria-label={t('Leads')}>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5 pb-3">
+          <div className="flex items-center gap-1.5">
+            <h2 className="font-heading text-[1.0625rem] font-semibold text-text-primary">{t('All leads')}</h2>
+            <InfoTip text={t('A sample of recent leads. The numbers above are totals for the whole period.')} />
+          </div>
           <DemoBadge />
         </div>
         <LeadsFilters
@@ -136,19 +141,19 @@ export default function LeadsPage() {
         <QueryState
           query={leads}
           loading={
-            <div className="p-4 space-y-2" role="status" aria-label="Loading leads">
+            <div className="p-4 space-y-2" role="status" aria-label={t('Loading…')}>
               {Array.from({ length: 5 }, (_, i) => (
                 <Skeleton key={i} className="h-12" />
               ))}
             </div>
           }
-          error={(err, retry) => <ErrorState className="m-4" title="Instagram Graph API Rate Limit Alert" error={err} onRetry={retry} />}
+          error={(err, retry) => <ErrorState className="m-4" title={t('Could not load leads')} error={err} onRetry={retry} />}
           empty={
             <EmptyState
               className="m-4"
               icon="group_off"
-              title="No leads captured yet"
-              description="Leads appear here when comments, DMs or bio-link forms show CSP intent. Convert high-intent comments from Comments Intelligence."
+              title={t('No leads yet')}
+              description={t('Leads show up here when people ask about becoming an agent.')}
             />
           }
         >
@@ -157,11 +162,11 @@ export default function LeadsPage() {
               <EmptyState
                 className="m-4"
                 icon="search_off"
-                title="No matching leads"
-                description="No leads in the sample match your search and filters."
+                title={t('No matching leads')}
+                description={t('Try a different search or filter.')}
                 action={
                   <Button variant="primary" onClick={resetFilters}>
-                    Clear filters
+                    {t('Clear filters')}
                   </Button>
                 }
               />

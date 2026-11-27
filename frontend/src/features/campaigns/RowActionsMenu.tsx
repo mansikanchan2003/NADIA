@@ -66,7 +66,7 @@ export function RowActionsMenu({ label, children }: { label: string; children: (
         onKeyDown={(e) => e.stopPropagation()}
         className="p-1 rounded text-text-tertiary hover:text-text-primary hover:bg-surface-card"
       >
-        <Icon name="more_vert" className="text-[16px]" />
+        <Icon name="more_vert" className="text-[1rem]" />
       </button>
       {pos &&
         createPortal(
@@ -76,7 +76,7 @@ export function RowActionsMenu({ label, children }: { label: string; children: (
             aria-label={label}
             onClick={(e) => e.stopPropagation()}
             style={{ position: 'fixed', top: pos.top, left: pos.left, width: MENU_WIDTH, transform: pos.up ? 'translateY(-100%)' : undefined }}
-            className="z-50 bg-surface-card border border-slate-300 rounded-lg shadow-flyout py-1 animate-fade-in"
+            className="z-50 bg-surface-card border border-slate-700 rounded-lg shadow-flyout py-1 animate-fade-in"
           >
             {children(close)}
           </div>,

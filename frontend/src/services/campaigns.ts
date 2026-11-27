@@ -25,7 +25,7 @@ export type CampaignUpdateInput = Partial<
 
 /**
  * Allowed status changes — the same rules the FastAPI backend enforces (409 otherwise), so demo mode
- * behaves like api mode. These are InstaBoard planning states; nothing changes on Instagram.
+ * behaves like api mode. These are SocialBoard planning states; nothing changes on Instagram.
  */
 export const CAMPAIGN_TRANSITIONS: Record<CampaignStatus, CampaignStatus[]> = {
   draft: ['scheduled'],
@@ -70,7 +70,7 @@ export const campaignService = {
           accountId: input.accountId,
           creativesCount: 0,
           creativesNote: input.status === 'draft' ? 'Draft — no creatives yet' : 'Awaiting creatives',
-          owner: 'Priya Sharma',
+          owner: 'Mansi Kanchan',
           budgetInr: input.budgetInr,
           leadGoal: input.leadGoal,
           primaryAgeGroup: input.primaryAgeGroup,

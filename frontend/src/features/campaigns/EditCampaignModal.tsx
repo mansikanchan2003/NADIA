@@ -5,6 +5,7 @@ import { Modal } from '@/components/ui/Overlay';
 import { useToast } from '@/components/ui/Toast';
 import { useMutation } from '@/hooks/useMutation';
 import { useQuery } from '@/hooks/useQuery';
+import { useT } from '@/i18n/I18nContext';
 import { accountService } from '@/services/accounts';
 import { campaignService, type CampaignUpdateInput } from '@/services/campaigns';
 import type { Campaign } from '@/types/domain';
@@ -17,6 +18,7 @@ export function EditCampaignModal({ campaign, onClose }: { campaign: Campaign | 
 }
 
 function EditForm({ campaign, onClose }: { campaign: Campaign; onClose: () => void }) {
+  const t = useT();
   const toast = useToast();
   const accountsQ = useQuery('accounts:list', accountService.list);
   // Keep the campaign's current account selectable even if it is no longer connected.
@@ -53,10 +55,10 @@ function EditForm({ campaign, onClose }: { campaign: Campaign; onClose: () => vo
       primaryAgeGroup: values.primaryAgeGroup || undefined,
     });
     if (!saved) {
-      toast({ tone: 'error', title: 'Could not save changes', description: 'Please try again.' });
+      toast({ tone: 'error', title: t('Could not save changes'), description: t('Please try again.') });
       return;
     }
-    toast({ tone: 'demo', title: 'Campaign updated', description: 'Changes are saved in InstaBoard only; nothing is changed on Instagram.' });
+    toast({ tone: 'demo', title: t('Campaign saved'), description: t('Changed in SocialBoard only, not on Instagram.') });
     onClose();
   };
 
@@ -66,15 +68,15 @@ function EditForm({ campaign, onClose }: { campaign: Campaign; onClose: () => vo
       onClose={onClose}
       size="lg"
       icon="edit"
-      title="Edit Campaign"
+      title={t('Edit campaign')}
       subtitle={`${campaign.code} · ${campaign.name}`}
       footer={
         <>
           <Button onClick={onClose} disabled={update.isPending}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button variant="primary" onClick={submit} loading={update.isPending} icon="save">
-            Save Changes
+            {t('Save')}
           </Button>
         </>
       }
@@ -94,8 +96,8 @@ function EditForm({ campaign, onClose }: { campaign: Campaign; onClose: () => vo
         <div className="border-t border-border-strong pt-5">
           <AudienceFields values={values} onChange={onChange} />
         </div>
-        {requireDates && <p className="text-[11px] text-text-tertiary">Start and end dates are required for {campaign.status} campaigns.</p>}
-        <Notice tone="demo">Edits update this prototype&apos;s local data only. Nothing is changed on Instagram.</Notice>
+        {requireDates && <p className="text-[0.75rem] text-text-tertiary">{t('Start and end dates are needed for this campaign.')}</p>}
+        <Notice tone="demo">{t('Changes stay in SocialBoard. Nothing changes on Instagram.')}</Notice>
         <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
       </form>
     </Modal>

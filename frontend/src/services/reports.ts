@@ -86,7 +86,7 @@ export const reportService = {
           icon: typeIcon[config.type],
           generatedAt: demoNow(),
           generatedLabel: 'Just now (demo)',
-          createdBy: 'Priya Sharma',
+          createdBy: 'Mansi Kanchan',
           nextRunLabel: config.schedule === 'weekly' ? 'Mon, Nov 04, 2024 09:00 AM IST' : config.schedule === 'monthly' ? 'Fri, Nov 01, 2024 09:00 AM IST' : undefined,
         };
         store.unshift(report);
@@ -142,7 +142,7 @@ export const reportService = {
           icon: typeIcon[source.type],
           generatedAt: demoNow(),
           generatedLabel: 'Just now (demo)',
-          createdBy: 'Priya Sharma',
+          createdBy: 'Mansi Kanchan',
           failureReason: undefined,
         };
         store.unshift(copy);

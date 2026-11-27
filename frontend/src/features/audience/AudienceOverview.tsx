@@ -1,180 +1,138 @@
-import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
+import { KpiCard } from '@/components/ui/KpiCard';
+import { msg, useT } from '@/i18n/I18nContext';
 import { cn, formatCompact, formatNumber, formatPercent } from '@/lib/format';
-import { signedPct, type AudiencePageData } from './model';
+import type { AudiencePageData } from './model';
 
-function Kpi({
-  label,
-  icon,
-  hint,
-  value,
-  delta,
-  deltaIcon = 'trending_up',
-  context,
-  accent,
-  compare,
-}: {
-  label: string;
-  icon: string;
-  hint: string;
-  value: ReactNode;
-  delta: string;
-  deltaIcon?: string;
-  context: ReactNode;
-  accent?: boolean;
-  compare: boolean;
-}) {
+/** Four headline numbers; two more open with "More numbers". With "compare" off, the change pills are hidden. */
+export function AudienceKpis({ data, compare }: { data: AudiencePageData; compare: boolean }) {
+  const t = useT();
+  const [more, setMore] = useState(false);
+  const { summary, intel, overview } = data;
+  const d = (v: number | undefined) => (compare ? (v ?? 0) : undefined);
+
   return (
-    <div className={cn('bg-surface-card border border-border-strong rounded-lg p-3.5 flex flex-col justify-between shadow-xs', accent && 'bg-gradient-to-b from-amber-50/20 to-white')}>
-      <div className="flex items-center justify-between gap-2 text-text-secondary">
-        <span className={cn('font-label-sm text-label-sm uppercase tracking-wider font-semibold', accent && 'text-primary')}>{label}</span>
-        <span title={hint}>
-          <Icon name={icon} className={cn('text-[16px]', accent ? 'text-primary' : 'text-text-tertiary')} label={hint} />
-        </span>
-      </div>
-      <div className="my-2">
-        <div className="font-metric-stat-lg text-metric-stat-lg text-text-primary font-bold tracking-tight tnum">{value}</div>
-      </div>
-      <div className="flex items-center justify-between gap-2 text-[11px]">
-        {compare && (
-          <span className={cn('inline-flex items-center gap-0.5 font-semibold', accent ? 'text-primary' : delta.startsWith('−') ? 'text-error' : 'text-status-active')}>
-            <Icon name={deltaIcon} className="text-[14px]" />
-            {delta}
-          </span>
-        )}
-        <span className="text-text-secondary text-right">{context}</span>
-      </div>
+    <div className="space-y-3">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard
+          label={msg('People reached')}
+          icon="visibility"
+          tone="teal"
+          value={formatCompact(overview.reach.value)}
+          delta={d(overview.reach.delta)}
+          deltaLabel={msg('vs last month')}
+          hint={msg('Different accounts that saw your posts.')}
+        />
+        <KpiCard
+          label={msg('Followers')}
+          icon="group"
+          tone="ai"
+          value={formatCompact(summary.followers)}
+          delta={d(summary.followerGrowthPct)}
+          deltaLabel={msg('vs last month')}
+          footnote={t('{count} more this month', { count: formatNumber(summary.netNewFollowers) })}
+        />
+        <KpiCard
+          label={msg('New followers')}
+          icon="person_add"
+          tone="success"
+          value={formatNumber(intel.kpis.newFollowersGross)}
+          delta={d(intel.kpis.newFollowersDeltaPct)}
+          deltaLabel={msg('vs last month')}
+          hint={msg('All new followers this month, before unfollows.')}
+          highlight
+        />
+        <KpiCard
+          label={msg('Engagement')}
+          icon="favorite"
+          tone="gold"
+          value={formatPercent(overview.engagementRate.value)}
+          delta={d(overview.engagementRate.delta)}
+          deltaLabel={msg('vs last month')}
+          hint={msg('Likes, comments, shares and saves as a share of people reached.')}
+        />
+      </section>
+      {more && (
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard
+            label={msg('People who interacted')}
+            icon="touch_app"
+            tone="teal"
+            value={formatCompact(summary.engagedAudience)}
+            delta={d(intel.kpis.engagedAudienceDeltaPct)}
+            deltaLabel={msg('vs last month')}
+            hint={msg('Accounts that liked, commented, saved or shared.')}
+          />
+          <KpiCard
+            label={msg('Non-followers reached')}
+            icon="explore"
+            tone="ai"
+            value={`${summary.nonFollowerReachPct}%`}
+            delta={d(intel.kpis.nonFollowerDeltaPct)}
+            deltaLabel={msg('vs last month')}
+            hint={msg('Share of people reached who do not follow you yet.')}
+          />
+        </section>
+      )}
+      <button
+        type="button"
+        onClick={() => setMore((m) => !m)}
+        aria-expanded={more}
+        className="text-label-md font-semibold text-text-secondary hover:text-text-primary flex items-center gap-1"
+      >
+        <Icon name={more ? 'expand_less' : 'expand_more'} className="text-[1.125rem]" />
+        {more ? t('Fewer numbers') : t('More numbers')}
+      </button>
     </div>
   );
 }
 
-/** Six KPI cards. With "compare" off, deltas and September baselines are hidden. */
-export function AudienceKpis({ data, compare }: { data: AudiencePageData; compare: boolean }) {
-  const { summary, intel, overview } = data;
-  return (
-    <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-      <Kpi
-        compare={compare}
-        label="Total Reach"
-        icon="visibility"
-        hint="Unique accounts that saw your content"
-        value={formatCompact(overview.reach.value)}
-        delta={signedPct(overview.reach.delta ?? 0)}
-        context={compare ? `vs Sep (${formatCompact(overview.reach.baseline)})` : 'Oct 1–31 total'}
-      />
-      <Kpi
-        compare={compare}
-        label="Engaged Audience"
-        icon="touch_app"
-        hint="Accounts that liked, commented, saved, or shared"
-        value={formatCompact(summary.engagedAudience)}
-        delta={signedPct(intel.kpis.engagedAudienceDeltaPct)}
-        context={compare ? `vs Sep (${formatCompact(intel.kpis.engagedAudienceBaseline)})` : 'Interacting accounts'}
-      />
-      <Kpi
-        compare={compare}
-        label="Followers"
-        icon="group"
-        hint="Current total profile follower count"
-        value={formatCompact(summary.followers)}
-        delta={signedPct(summary.followerGrowthPct)}
-        deltaIcon="arrow_upward"
-        context={`Net growth (+${formatNumber(summary.netNewFollowers)})`}
-      />
-      <Kpi
-        compare={compare}
-        accent
-        label="Non-Followers"
-        icon="explore"
-        hint="Proportion of reach coming from new audiences"
-        value={`${summary.nonFollowerReachPct}%`}
-        delta={signedPct(intel.kpis.nonFollowerDeltaPct)}
-        deltaIcon="bolt"
-        context="Discovery surge"
-      />
-      <Kpi
-        compare={compare}
-        label="Engagement Rate"
-        icon="percent"
-        hint="Engagements divided by total reach"
-        value={formatPercent(overview.engagementRate.value)}
-        delta={signedPct(overview.engagementRate.delta ?? 0)}
-        context={`vs ${formatPercent(overview.engagementRate.baseline, 1)} bench`}
-      />
-      <Kpi
-        compare={compare}
-        label="New Followers"
-        icon="person_add"
-        hint="Followers acquired within October (gross)"
-        value={formatNumber(intel.kpis.newFollowersGross)}
-        delta={signedPct(intel.kpis.newFollowersDeltaPct)}
-        context="Gross acquisitions"
-      />
-    </section>
-  );
-}
-
-/** Three "highest value segment" summary cards derived from the segment, state and follower-split data. */
+/** Three light highlight cards: best age group, top state, new people found you. */
 export function AudienceInsightCards({ data }: { data: AudiencePageData }) {
+  const t = useT();
   const { intel, summary } = data;
   const topSegment = [...intel.segments].sort((a, b) => b.conversionRate - a.conversionRate)[0];
   const topState = summary.topStates[0];
   const nonFollowerLeads = intel.followerSplit.find((r) => r.metric === 'leads')?.nonFollowers ?? 0;
   const cards = [
     {
+      key: 'age',
       icon: 'military_tech',
-      iconCls: 'bg-amber-50 text-primary',
-      title: `${topSegment.label.replace(' Years Old', '')} Age Cohort`,
-      tag: 'TOP CONVERTING',
-      tagCls: 'bg-status-active-subtle text-status-active',
-      body: (
-        <>
-          Strongest engagement rate at <strong className="text-text-primary">{formatPercent(topSegment.engagementRate)}</strong> and produced{' '}
-          <strong className="text-text-primary">{topSegment.leads} attributed leads</strong> for CSP onboarding.
-        </>
-      ),
+      iconCls: 'bg-amber-400/15 text-amber-400',
+      eyebrow: t('Best age group'),
+      title: topSegment.label.replace(' Years Old', ''),
+      body: t('{rate} engagement and {leads} leads.', { rate: formatPercent(topSegment.engagementRate), leads: topSegment.leads }),
     },
     {
+      key: 'state',
       icon: 'location_on',
-      iconCls: 'bg-blue-50 text-status-completed',
-      title: `${topState.label} Region`,
-      tag: `${topState.share}% SHARE`,
-      tagCls: 'bg-status-completed-subtle text-status-completed',
-      body: (
-        <>
-          Largest geographical reach (<strong className="text-text-primary">{formatCompact(topState.reach)}</strong>) and highest localized lead volume (
-          <strong className="text-text-primary">{topState.leads} leads</strong>).
-        </>
-      ),
+      iconCls: 'bg-status-completed-subtle text-status-completed',
+      eyebrow: t('Top state'),
+      title: topState.label,
+      body: t('{share}% of your audience, {reach} reached, {leads} leads.', { share: topState.share, reach: formatCompact(topState.reach), leads: topState.leads }),
     },
     {
+      key: 'discovery',
       icon: 'explore',
-      iconCls: 'bg-indigo-50 text-ai-accent',
-      title: 'Non-Follower Discovery',
-      tag: `${summary.nonFollowerReachPct}% TOTAL REACH`,
-      tagCls: 'bg-ai-subtle text-ai-accent',
-      body: (
-        <>
-          Viral Reels attribution drove <strong className="text-text-primary">{nonFollowerLeads} new agent inquiries</strong> from viewers who discovered Eko through the
-          Explore tab.
-        </>
-      ),
+      iconCls: 'bg-ai-subtle text-ai-accent',
+      eyebrow: t('New people'),
+      title: t('{pct}% non-followers', { pct: summary.nonFollowerReachPct }),
+      body: t('{leads} leads came from people who do not follow you yet.', { leads: nonFollowerLeads }),
     },
   ];
 
   return (
-    <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
+    <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
       {cards.map((c) => (
-        <div key={c.title} className="bg-surface-card border border-border-strong rounded-lg p-3.5 flex items-start gap-3 shadow-xs">
-          <div className={cn('p-2 rounded flex-shrink-0', c.iconCls)}>
-            <Icon name={c.icon} className="text-[20px]" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h4 className="font-headline-sm text-headline-sm text-text-primary font-bold">{c.title}</h4>
-              <span className={cn('font-label-sm text-[10px] px-1.5 rounded font-bold', c.tagCls)}>{c.tag}</span>
-            </div>
-            <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">{c.body}</p>
+        <div key={c.key} className="bg-surface-card border border-border-strong rounded-xl shadow-card p-4 flex items-start gap-3">
+          <span className={cn('w-9 h-9 rounded-full flex items-center justify-center shrink-0', c.iconCls)}>
+            <Icon name={c.icon} className="text-[1.125rem]" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-label-sm text-text-tertiary">{c.eyebrow}</p>
+            <p className="font-heading text-[1rem] font-semibold text-text-primary">{c.title}</p>
+            <p className="text-body-sm text-text-secondary mt-0.5">{c.body}</p>
           </div>
         </div>
       ))}

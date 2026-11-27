@@ -21,7 +21,7 @@ def test_pause_and_resume_are_logged_with_a_diff(client):
     entry = latest_activity(client)
     assert entry["title"] == "Campaign Paused" and entry["category"] == "campaigns"
     assert entry["diff"] == [{"field": "Status", "before": "active", "after": "paused"}]
-    assert entry["actorId"] == "usr-priya" and entry["target"]["to"] == "/campaigns/sbi-csp-october"
+    assert entry["actorId"] == "usr-mansi" and entry["target"]["to"] == "/campaigns/sbi-csp-october"
     resumed = client.patch(api("/campaigns/sbi-csp-october"), json={"status": "active"})
     assert resumed.json()["status"] == "active" and latest_activity(client)["title"] == "Campaign Resumed"
 

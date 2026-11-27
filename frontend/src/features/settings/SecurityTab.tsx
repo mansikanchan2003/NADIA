@@ -1,12 +1,14 @@
 import { useState } from 'react';
+import { useAuth } from '@/app/AuthContext';
+import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Avatar } from '@/components/ui/Misc';
 import { useToast } from '@/components/ui/Toast';
-import { useAuth } from '@/app/AuthContext';
+import { useT } from '@/i18n/I18nContext';
 import { sessionUser } from '@/services/workspace';
 import type { SettingsSession } from '@/types/settings';
 import { ApiSecurityTab } from './ApiSecurityTab';
-import { ConfirmModal } from './settingsUi';
+import { ConfirmModal, roleLabel, SectionTitle, SettingsCard } from './settingsUi';
 
 export function SecurityTab(props: { session?: SettingsSession; retentionDays: number }) {
   const { status } = useAuth();
@@ -15,91 +17,75 @@ export function SecurityTab(props: { session?: SettingsSession; retentionDays: n
 }
 
 function DemoSecurityTab({ session, retentionDays }: { session?: SettingsSession; retentionDays: number }) {
+  const t = useT();
   const toast = useToast();
   const [confirmRevoke, setConfirmRevoke] = useState(false);
 
+  const promises = [
+    t('Instagram direct messages and passwords are never asked for.'),
+    t('Activity is kept for {days} days.', { days: retentionDays }),
+    t('This demo keeps sample data in your browser only.'),
+  ];
+
   return (
     <section className="flex flex-col gap-6">
-      <div className="bg-surface-card border border-border-strong rounded-lg p-5">
-        <h2 className="font-headline-sm text-headline-sm text-text-primary font-bold pb-1">Current Active Session &amp; Identity</h2>
-        <p className="font-body-sm text-body-sm text-text-secondary mb-4">In production, enterprise authentication would be brokered via Eko Corporate SSO.</p>
-
-        <div className="p-4 rounded-lg bg-surface-canvas border border-border-strong mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="p-2 rounded bg-surface-card border border-border-strong text-text-primary">
-              <Icon name="laptop_mac" />
-            </div>
+      <SettingsCard>
+        <SectionTitle title={t('Your account')} subtitle={t('Demo mode uses a fixed sample user.')} />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Avatar name={sessionUser.name} src={sessionUser.avatarUrl} size="sm" />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-label-md text-label-md font-bold text-text-primary">{session?.device ?? 'This browser'}</span>
-                <span className="font-label-code text-label-code bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">THIS DEVICE</span>
+                <span className="text-label-md font-bold text-text-primary">{sessionUser.name}</span>
+                <span className="text-[0.6875rem] bg-emerald-900/40 text-emerald-300 px-2 py-0.5 rounded-full">{t('This device')}</span>
               </div>
-              <div className="flex items-center gap-2 mt-1.5">
-                <Avatar name={sessionUser.name} src={sessionUser.avatarUrl} size="xs" />
-                <span className="text-xs text-text-primary font-medium">
-                  {sessionUser.name} · {sessionUser.role}
-                </span>
-                <span className="text-xs text-text-tertiary">({sessionUser.access})</span>
+              <div className="text-xs text-text-secondary">
+                {sessionUser.role} · {t(roleLabel(sessionUser.access))}
               </div>
-              <div className="text-xs text-text-secondary mt-1">{session?.authMethod}</div>
-              <div className="text-[11px] text-text-tertiary mt-0.5">
-                Session initiated: {session?.startedAt ?? '—'} (demo timeline) · {session?.origin}
+              <div className="text-[0.6875rem] text-text-tertiary mt-0.5">
+                {session?.device ?? t('This browser')}
+                {session?.startedAt ? ` · ${session.startedAt}` : ''}
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            className="h-8 px-3 rounded bg-surface-card border border-border-strong text-text-secondary font-label-sm text-label-sm hover:text-text-primary shrink-0"
-            onClick={() => toast({ tone: 'demo', title: 'Sign-out not available', description: 'The prototype runs with a fixed demo identity (Priya Sharma), so there is no session to end.' })}
-          >
-            Sign Out Current Session
-          </button>
+          <Button icon="logout" onClick={() => toast({ tone: 'demo', title: t('Sign-out not available'), description: t('The demo always uses the same sample user.') })}>
+            {t('Sign out')}
+          </Button>
         </div>
+      </SettingsCard>
 
-        <div className="mb-6">
-          <span className="font-label-sm text-label-sm font-bold text-text-primary block mb-2">Data Protection &amp; Privacy Safeguards</span>
-          <div className="space-y-2 text-xs text-text-secondary">
-            {[
-              'Meta Graph API telemetry would be retained strictly according to Eko Financial Services enterprise data protection policies.',
-              'Instagram direct messages (DMs) and private user passwords are excluded by design and never requested.',
-              `Planned audit log retention: ${retentionDays} rolling calendar days. This prototype keeps sample entries in browser memory only.`,
-            ].map((t) => (
-              <div key={t} className="flex items-start gap-2">
-                <Icon name="verified" className="text-[16px] text-emerald-600" />
-                <span>{t}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="pt-4 border-t border-border-strong flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div>
-            <span className="font-label-sm text-label-sm font-bold text-error block">Revoke All Concurrent Operator Sessions</span>
-            <span className="text-xs text-text-secondary">Forces re-authentication across all mobile devices and external workstations.</span>
-          </div>
-          <button
-            type="button"
-            className="h-8 px-3.5 rounded bg-error-container text-on-error-container font-label-sm text-label-sm font-semibold hover:bg-red-200 transition-colors shrink-0"
-            onClick={() => setConfirmRevoke(true)}
-          >
-            Revoke All Other Sessions
-          </button>
-        </div>
-      </div>
+      <SettingsCard>
+        <SectionTitle
+          title={t('Privacy')}
+          actions={
+            <Button size="sm" variant="danger" icon="logout" onClick={() => setConfirmRevoke(true)}>
+              {t('Sign out other devices')}
+            </Button>
+          }
+        />
+        <ul className="space-y-2 text-body-sm text-text-secondary">
+          {promises.map((p) => (
+            <li key={p} className="flex items-start gap-2">
+              <Icon name="verified" className="text-[1rem] text-emerald-400 mt-0.5" />
+              <span>{p}</span>
+            </li>
+          ))}
+        </ul>
+      </SettingsCard>
 
       <ConfirmModal
         open={confirmRevoke}
         onClose={() => setConfirmRevoke(false)}
         onConfirm={() => {
           setConfirmRevoke(false);
-          toast({ tone: 'demo', title: 'No sessions were revoked', description: 'The prototype has no authentication backend, so there are no other operator sessions to end.' });
+          toast({ tone: 'demo', title: t('Nothing was signed out'), description: t('The demo has no other devices to sign out.') });
         }}
-        title="Revoke all other sessions?"
-        confirmLabel="Revoke sessions"
+        title={t('Sign out other devices?')}
+        confirmLabel={t('Sign them out')}
         icon="logout"
       >
-        <p>Every other signed-in device for this workspace would be signed out and need to re-authenticate via SSO.</p>
-        <p className="text-text-tertiary">Prototype: no authentication backend exists, so confirming changes nothing.</p>
+        <p>{t('Every other device would need to sign in again.')}</p>
+        <p className="text-text-tertiary">{t('Demo only: nothing changes.')}</p>
       </ConfirmModal>
     </section>
   );

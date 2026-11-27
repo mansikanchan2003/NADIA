@@ -1,9 +1,11 @@
-import { modeText } from '@/lib/config';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/components/ui/Icon';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useToast } from '@/components/ui/Toast';
 import { useMutation } from '@/hooks/useMutation';
+import { msg, useT } from '@/i18n/I18nContext';
+import { modeText } from '@/lib/config';
 import { cn, formatNumber, formatPercent } from '@/lib/format';
 import { leadService } from '@/services/leads';
 import type { ClassifiedComment } from '@/types/content';
@@ -12,17 +14,20 @@ import type { AnalyticsPageData } from './model';
 import { SectionCard, UnavailableSection } from './SectionCard';
 
 function CommentRow({ comment, data, leadId, onLead }: { comment: ClassifiedComment; data: AnalyticsPageData; leadId?: string; onLead: (id: string) => void }) {
+  const t = useT();
   const toast = useToast();
   const { mutate, isPending } = useMutation(leadService.createFromComment, {
     invalidate: ['leads'],
     onSuccess: ({ lead, created }) => {
       onLead(lead.id);
       toast({
-        title: created ? 'Lead added to pipeline' : 'Already in the pipeline',
-        description: created ? `@${comment.handle} was added to Leads${modeText(' (local demo store only — no CRM sync)', ' (InstaBoard database — no CRM sync)')}.` : `@${comment.handle} is already tracked as a lead.`,
+        title: created ? t('Lead added') : t('Already a lead'),
+        description: created
+          ? t(modeText(msg('@{handle} was added to Leads (sample data only, not sent to a CRM).'), msg('@{handle} was added to Leads (not sent to a CRM).')), { handle: comment.handle })
+          : t('@{handle} is already in your leads.', { handle: comment.handle }),
       });
     },
-    onError: (e) => toast({ tone: 'error', title: 'Could not create lead', description: e.message }),
+    onError: (e) => toast({ tone: 'error', title: t('Could not add the lead'), description: e.message }),
   });
 
   const assign = () =>
@@ -38,37 +43,37 @@ function CommentRow({ comment, data, leadId, onLead }: { comment: ClassifiedComm
     });
 
   return (
-    <div className="p-3 bg-surface-canvas rounded-lg border border-border-strong hover:border-slate-400 transition-colors">
+    <div className="p-3.5 bg-surface-canvas rounded-xl">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-label-code font-label-code font-bold">{comment.handle[0].toUpperCase()}</div>
-          <span className="text-label-md font-label-md font-semibold text-text-primary">@{comment.handle}</span>
-          <span className="text-label-code font-label-code text-text-tertiary">{comment.ago}</span>
+          <div className="w-7 h-7 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center text-[0.75rem] font-bold">{comment.handle[0].toUpperCase()}</div>
+          <span className="text-label-md font-semibold text-text-primary">@{comment.handle}</span>
+          <span className="text-[0.75rem] text-text-tertiary">{comment.ago}</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-ai-subtle border border-ai-border text-ai-accent text-label-code font-label-code font-bold">{comment.classification}</span>
+          <span className="px-2 py-0.5 rounded-full bg-ai-subtle text-ai-accent text-[0.6875rem] font-semibold">{comment.classification}</span>
           <span
             className={cn(
-              'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-label-code font-label-code font-bold',
-              comment.score >= 85 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-100 border-slate-300 text-slate-700',
+              'px-2 py-0.5 rounded-full text-[0.6875rem] font-bold tnum',
+              comment.score >= 85 ? 'bg-status-active-subtle text-status-active' : 'bg-slate-800 text-slate-300',
             )}
           >
-            Score: {comment.score}/100
+            {t('Score {score}/100', { score: comment.score })}
           </span>
         </div>
       </div>
-      <p className="text-body-md font-body-md text-text-primary mb-2 font-medium">"{comment.text}"</p>
-      <div className="flex flex-wrap items-center gap-2 text-label-sm font-label-sm">
-        <span className="px-2 py-0.5 bg-emerald-100/60 text-emerald-800 rounded font-semibold text-[11px]">Sentiment: {comment.sentiment}</span>
-        <span className="px-2 py-0.5 bg-blue-100/60 text-blue-800 rounded font-semibold text-[11px]">Intent: {comment.intent}</span>
-        <span className="px-2 py-0.5 bg-amber-100/60 text-amber-900 rounded font-bold text-[11px]">Lead Potential: {comment.potential}</span>
+      <p className="text-body-md text-text-primary mb-2">“{comment.text}”</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem] text-text-tertiary">
+        <span>{t('Mood: {value}', { value: comment.sentiment })}</span>
+        <span>{t('Intent: {value}', { value: comment.intent })}</span>
+        <span className="text-amber-300 font-semibold">{t('Lead chance: {value}', { value: comment.potential })}</span>
         {leadId ? (
-          <Link to={`/leads?lead=${leadId}`} className="ml-auto text-primary hover:underline font-bold text-label-sm font-label-sm">
-            View lead →
+          <Link to={`/leads?lead=${leadId}`} className="ml-auto text-primary hover:underline font-bold text-label-sm">
+            {t('View lead')} →
           </Link>
         ) : (
-          <button type="button" onClick={assign} disabled={isPending} className="ml-auto text-primary hover:underline font-bold text-label-sm font-label-sm disabled:opacity-50">
-            {isPending ? 'Assigning…' : 'Assign to CRM →'}
+          <button type="button" onClick={assign} disabled={isPending} className="ml-auto text-primary hover:underline font-bold text-label-sm disabled:opacity-50">
+            {isPending ? t('Adding…') : `${t('Add as lead')} →`}
           </button>
         )}
       </div>
@@ -76,23 +81,24 @@ function CommentRow({ comment, data, leadId, onLead }: { comment: ClassifiedComm
   );
 }
 
-/** Classified comment samples with "Assign to CRM" → creates a lead in the local demo store. */
+/** Sample comments that look like lead questions; "Add as lead" creates a lead. */
 export function CommentStreamCard({ data }: { data: AnalyticsPageData }) {
+  const t = useT();
   const comments = data.analytics?.comments;
   const [leadIds, setLeadIds] = useState<Record<string, string>>({});
-  if (!comments) return <UnavailableSection title="Comment Stream Intelligence" className="col-span-12 lg:col-span-7" />;
+  if (!comments) return <UnavailableSection title={t('Comments')} className="col-span-12 lg:col-span-7" />;
   const total = formatNumber(data.item.metrics.comments);
 
   return (
     <SectionCard
       className="col-span-12 lg:col-span-7"
-      title="Comment Stream Intelligence"
-      addon={<span className="text-label-code font-label-code bg-ai-subtle text-ai-accent border border-ai-border px-2 py-0.5 rounded font-bold">NLP SCORING</span>}
-      subtitle={`Classified lead inquiries sampled from ${total} public comments.`}
+      title={t('Comments')}
+      addon={<InfoTip text={t('Sorted and scored by AI. Check before you act on it.')} />}
+      subtitle={t('Lead questions picked from {count} comments', { count: total })}
       right={
-        <Link to="/comments" className="inline-flex items-center gap-1 text-label-md font-label-md font-semibold text-primary hover:underline">
-          <span>View All Comments ({total})</span>
-          <Icon name="arrow_forward" className="text-[14px]" />
+        <Link to="/comments" className="inline-flex items-center gap-1 text-label-md font-semibold text-text-primary hover:text-primary-container">
+          <span>{t('See all')}</span>
+          <Icon name="arrow_forward" className="text-[0.875rem]" />
         </Link>
       }
     >
@@ -105,76 +111,49 @@ export function CommentStreamCard({ data }: { data: AnalyticsPageData }) {
   );
 }
 
-/** Lead origin channels + attribution funnel (views → engaged → comments → leads). */
+/** Where the leads came from, and the steps from views to leads. */
 export function LeadAttributionCard({ data }: { data: AnalyticsPageData }) {
+  const t = useT();
   const la = data.analytics?.leadAttribution;
-  if (!la) return <UnavailableSection title="Lead Attribution Funnel" className="col-span-12 lg:col-span-5" />;
+  if (!la) return <UnavailableSection title={t('Where leads came from')} className="col-span-12 lg:col-span-5" />;
   const m = data.item.metrics;
   const stages = [
-    { label: '1. Total Views', value: `${formatNumber(m.views)} (100%)`, box: 'bg-slate-100 border-border-strong', bar: 'bg-slate-200 opacity-40', width: '100%', text: 'text-text-primary' },
-    {
-      label: `2. ${la.engagedThresholdLabel}`,
-      value: `${formatNumber(la.engagedViewers)} (${formatPercent(ratio(la.engagedViewers, m.views), 1)})`,
-      box: 'bg-slate-100 border-border-strong',
-      bar: 'bg-slate-300 opacity-40',
-      width: '55%',
-      text: 'text-text-primary',
-    },
-    {
-      label: '3. Interested Inquiries (comments)',
-      value: `${formatNumber(m.comments)} (${formatPercent(ratio(m.comments, m.views))})`,
-      box: 'bg-amber-50 border-amber-200',
-      bar: 'bg-amber-200 opacity-50',
-      width: '35%',
-      text: 'text-primary',
-    },
-    { label: '4. Converted Lead Pipeline', value: `${formatNumber(m.leads)} Qualified Leads`, box: 'bg-emerald-50 border-emerald-300', bar: 'bg-emerald-200 opacity-60', width: '20%', text: 'text-emerald-800' },
+    { label: t('Views'), value: formatNumber(m.views), bar: 'bg-slate-700', width: '100%' },
+    { label: la.engagedThresholdLabel, value: `${formatNumber(la.engagedViewers)} (${formatPercent(ratio(la.engagedViewers, m.views), 1)})`, bar: 'bg-slate-600', width: '55%' },
+    { label: t('Comments'), value: `${formatNumber(m.comments)} (${formatPercent(ratio(m.comments, m.views))})`, bar: 'bg-amber-800', width: '35%' },
+    { label: t('Leads'), value: formatNumber(m.leads), bar: 'bg-emerald-800', width: '20%' },
   ];
 
   return (
     <SectionCard
-      className="col-span-12 lg:col-span-5 flex flex-col justify-between"
-      title="Lead Attribution Funnel"
-      subtitle="End-to-End Campaign Ingestion"
-      right={
-        <div className="text-right">
-          <div className="text-headline-sm font-headline-sm font-bold text-primary tnum">{formatNumber(m.leads)} Verified</div>
-          <div className="text-label-code font-label-code text-emerald-700 font-semibold">{formatPercent(ratio(m.leads, m.comments), 1)} Inquiry Conversion</div>
-        </div>
-      }
+      className="col-span-12 lg:col-span-5 flex flex-col"
+      title={t('Where leads came from')}
+      subtitle={t('{pct} of comments became leads', { pct: formatPercent(ratio(m.leads, m.comments), 1) })}
     >
-      <div className="mb-4">
-        <div className="text-label-sm font-label-sm font-semibold text-text-primary mb-2">Lead Origin Channels</div>
-        <div className="space-y-2">
-          {la.channels.map((c) => (
-            <div key={c.label} className="flex items-center justify-between gap-2 p-2 rounded bg-surface-canvas border border-border-strong">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className={cn('w-2.5 h-2.5 rounded-full shrink-0', c.dotClassName)} />
-                <span className="text-label-sm font-label-sm text-text-primary font-medium truncate">{c.label}</span>
-              </div>
-              <div className="text-label-sm font-label-sm font-bold text-text-primary tnum whitespace-nowrap">
-                {c.leads} leads ({Math.round(ratio(c.leads, m.leads))}%)
-              </div>
+      <div className="space-y-2 mb-5">
+        {la.channels.map((c) => (
+          <div key={c.label} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-canvas">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={cn('w-2.5 h-2.5 rounded-full shrink-0', c.dotClassName)} />
+              <span className="text-label-sm text-text-primary font-medium truncate">{c.label}</span>
             </div>
-          ))}
-        </div>
-      </div>
-      <div>
-        <div className="text-label-sm font-label-sm font-semibold text-text-primary mb-2">Attribution Drop Funnel</div>
-        <div className="space-y-1.5">
-          {stages.map((s) => (
-            <div key={s.label} className={cn('relative rounded p-2 text-label-sm font-label-sm flex justify-between items-center gap-2 overflow-hidden border', s.box)}>
-              <div className={cn('absolute inset-y-0 left-0', s.bar)} style={{ width: s.width }} />
-              <span className="relative z-10 font-medium text-text-primary">{s.label}</span>
-              <span className={cn('relative z-10 font-bold tnum text-right', s.text)}>{s.value}</span>
+            <div className="text-label-sm font-bold text-text-primary tnum whitespace-nowrap">
+              {t('{count} leads', { count: c.leads })} <span className="font-normal text-text-tertiary">({Math.round(ratio(c.leads, m.leads))}%)</span>
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
-      <div className="mt-4 pt-3 border-t border-border-strong flex flex-wrap items-center justify-between gap-2">
-        <span className="text-label-sm font-label-sm text-text-secondary">CRM sync (HubSpot / Eko CRM) needs the backend</span>
-        <span className="text-label-code font-label-code text-text-secondary bg-surface-card-subtle border border-border-strong px-2 py-0.5 rounded font-bold">Not connected (demo)</span>
+      <div className="text-label-md font-semibold text-text-primary mb-2">{t('From views to leads')}</div>
+      <div className="space-y-1.5">
+        {stages.map((s) => (
+          <div key={s.label} className="relative rounded-lg p-2 text-label-sm flex justify-between items-center gap-2 overflow-hidden bg-surface-canvas">
+            <div className={cn('absolute inset-y-0 left-0 opacity-40', s.bar)} style={{ width: s.width }} />
+            <span className="relative z-10 font-medium text-text-primary">{s.label}</span>
+            <span className="relative z-10 font-bold tnum text-right text-text-primary">{s.value}</span>
+          </div>
+        ))}
       </div>
+      <p className="mt-4 text-[0.75rem] text-text-tertiary">{t('CRM sync is not connected.')}</p>
     </SectionCard>
   );
 }

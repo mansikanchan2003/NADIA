@@ -4,6 +4,7 @@ import { Notice } from '@/components/ui/Misc';
 import { Modal } from '@/components/ui/Overlay';
 import { ErrorState, Skeleton } from '@/components/ui/States';
 import { useQuery } from '@/hooks/useQuery';
+import { msg, useT } from '@/i18n/I18nContext';
 import { instagramService } from '@/services/instagram';
 import { META_DOCS_URL } from '@/features/accounts/AccountsOverview';
 import { LiveStateBadge } from './LiveConnectionsSection';
@@ -11,13 +12,14 @@ import { scopeDescriptions } from './liveMeta';
 import { useInstagramActions } from './useInstagramActions';
 
 const requirements = [
-  'An Instagram Business or Creator (professional) account — personal accounts cannot be connected.',
-  'You can sign in to that Instagram account in this browser.',
-  'While the Meta app is in development mode, the account must be added to the app as an Instagram tester (see README).',
+  msg('A Business or Creator account. Personal accounts cannot be connected.'),
+  msg('You can sign in to that Instagram account in this browser.'),
+  msg('While the app is in test mode, the account must be added as a tester.'),
 ];
 
 /** API mode: the real connect step. Starts Meta's official Instagram Login; nothing is simulated. */
 export function LiveConnectModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const status = useQuery('instagram:status', instagramService.status);
   const actions = useInstagramActions();
   const data = status.data;
@@ -28,11 +30,11 @@ export function LiveConnectModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       size="md"
       icon="add_link"
-      title="Connect an Instagram professional account"
-      subtitle="You will be sent to Instagram to sign in and approve read-only access. InstaBoard never sees your Instagram password."
+      title={t('Connect an Instagram account')}
+      subtitle={t('You sign in on Instagram. We never see your password.')}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             icon={actions.connecting ? 'progress_activity' : 'open_in_new'}
@@ -40,7 +42,7 @@ export function LiveConnectModal({ onClose }: { onClose: () => void }) {
             loading={actions.connecting}
             disabled={!data?.enabled || !data.canManage}
           >
-            {actions.connecting ? 'Redirecting to Instagram…' : 'Continue with Instagram'}
+            {actions.connecting ? t('Opening Instagram…') : t('Continue with Instagram')}
           </Button>
         </>
       }
@@ -48,45 +50,46 @@ export function LiveConnectModal({ onClose }: { onClose: () => void }) {
       {status.status === 'loading' ? (
         <Skeleton className="h-40" />
       ) : status.error || !data ? (
-        <ErrorState title="Could not load the integration status" error={status.error} onRetry={status.refetch} />
+        <ErrorState title={t('Could not load the Instagram status')} error={status.error} onRetry={status.refetch} />
       ) : (
         <div className="space-y-5 text-body-sm">
-          <div className="flex items-center gap-2">
-            <LiveStateBadge state={actions.connecting ? 'connecting' : 'not_connected'} />
-            {data.apiVersion && <span className="text-[12px] text-text-tertiary">Instagram API with Instagram Login · Graph API {data.apiVersion}</span>}
-          </div>
+          <LiveStateBadge state={actions.connecting ? 'connecting' : 'not_connected'} />
           {!data.enabled && (
-            <Notice tone="warning" title="Not configured on this server">
-              Set <span className="font-mono text-[12px]">{data.missingConfig.join(', ')}</span> in <code>backend/.env</code> and restart the API.
+            <Notice tone="warning" title={t('Not set up on this server')}>
+              {t('An admin needs to set these server settings:')} <span className="font-mono text-[0.75rem]">{data.missingConfig.join(', ')}</span>
             </Notice>
           )}
           {data.enabled && !data.canManage && (
-            <Notice tone="warning" title="Owner or admin required">Your role can view connected accounts but cannot connect new ones.</Notice>
+            <Notice tone="warning" title={t('Owner or admin needed')}>
+              {t('You can view connected accounts but not add new ones.')}
+            </Notice>
           )}
           <div>
-            <h3 className="font-semibold text-text-primary mb-2">Before you continue</h3>
+            <h3 className="font-semibold text-text-primary mb-2">{t('Before you continue')}</h3>
             <ul className="space-y-1.5">
               {requirements.map((r) => (
                 <li key={r} className="flex items-start gap-2 text-text-secondary">
-                  <Icon name="check_circle" className="text-[16px] text-status-active mt-0.5" />
-                  <span>{r}</span>
+                  <Icon name="check_circle" className="text-[1rem] text-status-active mt-0.5" />
+                  <span>{t(r)}</span>
                 </li>
               ))}
             </ul>
           </div>
           <div>
-            <h3 className="font-semibold text-text-primary mb-2">Permissions InstaBoard will request</h3>
-            <ul className="space-y-2">
+            <h3 className="font-semibold text-text-primary mb-2">{t('Permissions we ask for')}</h3>
+            <ul className="divide-y divide-border-subtle">
               {data.requestedScopes.map((scope) => (
-                <li key={scope} className="p-2.5 rounded border border-border-strong bg-surface-canvas">
-                  <code className="text-[12px] font-semibold text-text-primary">{scope}</code>
-                  <p className="text-text-secondary text-[12px] mt-0.5">{scopeDescriptions[scope] ?? 'Read access.'}</p>
+                <li key={scope} className="py-2">
+                  <code className="text-[0.75rem] font-semibold text-text-primary">{scope}</code>
+                  <p className="text-text-secondary text-[0.75rem] mt-0.5">{scopeDescriptions[scope] ? t(scopeDescriptions[scope]) : t('Read access.')}</p>
                 </li>
               ))}
             </ul>
-            <p className="text-[12px] text-text-tertiary mt-2">
-              You can decline optional permissions on Instagram; the related data is then shown as unavailable. Not requested: publishing, direct messages.{' '}
-              <a href={META_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">Meta documentation</a>
+            <p className="text-[0.75rem] text-text-tertiary mt-2">
+              {t('You can say no to optional permissions; that data then shows as unavailable. We never post or read messages.')}{' '}
+              <a href={META_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
+                {t('Instagram API docs')}
+              </a>
             </p>
           </div>
         </div>

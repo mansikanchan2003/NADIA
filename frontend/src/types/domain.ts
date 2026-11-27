@@ -18,7 +18,8 @@ export interface TeamMember {
   /** Workspace permission level. */
   access: 'Owner' | 'Admin' | 'Editor' | 'Viewer';
   avatarUrl?: string;
-  status: 'active' | 'invited' | 'suspended';
+  /** 'pending' = self sign-up waiting for an Owner/Admin to approve it. */
+  status: 'active' | 'invited' | 'suspended' | 'pending';
   lastActive: string;
 }
 
@@ -176,6 +177,23 @@ export interface Lead {
   notes?: string;
   /** Comment this lead was converted from (set by "Convert to lead"). */
   sourceCommentId?: ID;
+  /* Qualification (SBI / ESAF, see docs/LEAD_QUALIFICATION.md). Omitted by the API until set. */
+  pincode?: string;
+  educationAnswer?: string;
+  educationLevel?: string;
+  educationOk?: boolean;
+  canInvest?: boolean;
+  esafResponse?: 'yes' | 'no';
+  qualificationStatus?: 'sbi_strong' | 'esaf_strong' | 'esaf_pitch' | 'needs_info' | 'not_qualified';
+  sbiReasons?: string[];
+}
+
+/** Qualification answers staff can set on a lead (PATCH /leads/{id}); null clears. The status is recomputed. */
+export interface LeadQualificationPatch {
+  pincode?: string | null;
+  educationAnswer?: string | null;
+  canInvest?: boolean | null;
+  esafResponse?: 'yes' | 'no' | null;
 }
 
 /** Fields a user may edit on a lead (PATCH /leads/{id}); score, source and links are derived. */

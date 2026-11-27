@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import ConfigDict, Field, SecretStr
 
 from .base import ApiModel, optional
@@ -31,6 +33,17 @@ class AcceptInvitationIn(StrictIn):
     token: str = Field(min_length=20, max_length=200)
     name: str | None = Field(default=None, max_length=160)
     password: SecretStr = Field(min_length=1, max_length=256)
+
+
+class SignupIn(StrictIn):
+    name: str = Field(min_length=1, max_length=160)
+    email: Email
+    password: SecretStr = Field(min_length=1, max_length=256)
+
+
+class SignupOut(ApiModel):
+    status: Literal["pending"] = "pending"
+    message: str
 
 
 class UserOut(ApiModel):

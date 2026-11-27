@@ -1,6 +1,8 @@
 import { Pagination, TableShell, Td, Th, Tr } from '@/components/tables/DataTable';
 import { LeadStatusBadge } from '@/components/ui/Badge';
+import { QualificationBadge } from '@/features/ads/QualificationBadge';
 import type { SortState } from '@/hooks/useTable';
+import { useT } from '@/i18n/I18nContext';
 import { cn } from '@/lib/format';
 import { scoreChipClass, type LeadRow } from './leadUtils';
 
@@ -20,59 +22,51 @@ interface TableModel {
   rangeEnd: number;
 }
 
-/** Leads table (view-leads export). Row click or "Manage" opens the lead drawer. */
+/** Leads table: name, campaign (with the post it came from), score, status, last contact. Clicking a row opens the lead. */
 export function LeadsTable({ table, onManage, selectedId }: { table: TableModel; onManage: (id: string) => void; selectedId: string | null }) {
+  const t = useT();
   return (
     <>
       <TableShell>
         <thead>
           <tr>
             <Th sortKey="name" sort={table.sort} onSort={table.toggleSort}>
-              Applicant Name / Handle
+              {t('Name')}
             </Th>
-            <Th>Associated Campaign</Th>
-            <Th>Content Source</Th>
+            <Th>{t('Campaign')}</Th>
             <Th sortKey="score" sort={table.sort} onSort={table.toggleSort} align="center">
-              Score
+              {t('Score')}
             </Th>
-            <Th>Pipeline Status</Th>
+            <Th>{t('Status')}</Th>
+            <Th>{t('Fit')}</Th>
             <Th sortKey="lastContact" sort={table.sort} onSort={table.toggleSort}>
-              Last Contact
+              {t('Last contact')}
             </Th>
-            <Th align="center">Action</Th>
           </tr>
         </thead>
         <tbody>
           {table.rows.map((l) => (
-            <Tr key={l.id} onClick={() => onManage(l.id)} selected={l.id === selectedId} label={`Manage lead ${l.name}`}>
+            <Tr key={l.id} onClick={() => onManage(l.id)} selected={l.id === selectedId} label={t('Open lead {name}', { name: l.name })}>
               <Td className="py-3.5">
-                <div className="font-bold text-text-primary">{l.name}</div>
+                <div className="font-semibold text-text-primary">{l.name}</div>
                 <span className="text-xs text-text-tertiary">
-                  @{l.handle} • {l.location}
+                  @{l.handle} · {l.location}
                 </span>
               </Td>
-              <Td className="py-3.5 text-xs font-semibold">{l.campaignName}</Td>
-              <Td className="py-3.5 text-xs text-text-secondary max-w-[240px] truncate">{l.contentLabel ?? '—'}</Td>
+              <Td className="py-3.5 max-w-[260px]">
+                <div className="text-xs font-semibold text-text-primary truncate">{l.campaignName}</div>
+                {l.contentLabel && <div className="text-xs text-text-tertiary truncate">{l.contentLabel}</div>}
+              </Td>
               <Td align="center" className="py-3.5">
-                <span className={cn('px-2 py-0.5 rounded text-xs font-bold tnum', scoreChipClass(l.score, l.status))}>{l.score}</span>
+                <span className={cn('px-2 py-0.5 rounded-full text-xs font-bold tnum', scoreChipClass(l.score, l.status))}>{l.score}</span>
               </Td>
               <Td className="py-3.5">
                 <LeadStatusBadge status={l.status} />
               </Td>
-              <Td className="py-3.5 text-xs text-text-tertiary whitespace-nowrap">{l.lastContact}</Td>
-              <Td align="center" className="py-3.5">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onManage(l.id);
-                  }}
-                  className="px-2.5 py-1 bg-surface-canvas hover:bg-surface-card border border-border-strong rounded text-xs font-semibold"
-                  aria-label={`Manage ${l.name}`}
-                >
-                  Manage
-                </button>
+              <Td className="py-3.5">
+                {l.qualificationStatus ? <QualificationBadge status={l.qualificationStatus} /> : <span className="text-xs text-text-tertiary">{t('Not checked')}</span>}
               </Td>
+              <Td className="py-3.5 text-xs text-text-tertiary whitespace-nowrap">{l.lastContact}</Td>
             </Tr>
           ))}
         </tbody>
@@ -84,7 +78,6 @@ export function LeadsTable({ table, onManage, selectedId }: { table: TableModel;
         rangeStart={table.rangeStart}
         rangeEnd={table.rangeEnd}
         total={table.total}
-        noun="leads"
         pageSize={table.pageSize}
         onPageSize={table.setPageSize}
       />

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
+import { useT } from '@/i18n/I18nContext';
 import { invalidateQueries } from './useQuery';
 
 interface MutationOptions<TResult> {
@@ -33,14 +34,15 @@ export function useMutation<TArgs extends unknown[], TResult>(
   options: MutationOptions<TResult> = {},
 ) {
   const toast = useToast();
+  const t = useT();
   const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState<Error | undefined>();
   const inFlight = useRef(new Set<string>());
-  const latest = useRef({ fn, options, toast });
-  latest.current = { fn, options, toast };
+  const latest = useRef({ fn, options, toast, t });
+  latest.current = { fn, options, toast, t };
 
   const mutate = useCallback(async (...args: TArgs): Promise<TResult | undefined> => {
-    const { fn: run, options: opts, toast: notify } = latest.current;
+    const { fn: run, options: opts, toast: notify, t: translate } = latest.current;
     const key = submissionKey(args);
     if (inFlight.current.has(key)) return undefined;
     inFlight.current.add(key);
@@ -56,7 +58,7 @@ export function useMutation<TArgs extends unknown[], TResult>(
       const e = err instanceof Error ? err : new Error(String(err));
       setError(e);
       if (opts.onError) opts.onError(e);
-      else notify({ tone: 'error', title: 'Action failed', description: e.message });
+      else notify({ tone: 'error', title: translate('Something went wrong'), description: e.message });
       return undefined;
     } finally {
       inFlight.current.delete(key);
