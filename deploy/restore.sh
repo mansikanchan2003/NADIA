@@ -10,7 +10,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-if [[ -f deploy/.env.production ]]; then set -a; . deploy/.env.production; set +a; fi
+if [[ -f .env ]]; then set -a; . .env; set +a; fi
 FILE="${1:?usage: deploy/restore.sh BACKUP_FILE [--target-db NAME] [--overwrite-live]}"; shift || true
 TARGET="socialboard_restore_check"
 OVERWRITE_LIVE=0
@@ -21,7 +21,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
-CONTAINER="${DB_CONTAINER:-socialboard-prod-db-1}"
+CONTAINER="${DB_CONTAINER:-eko-social-analytics-db-1}"
 USER_NAME="${PG_USER:-${POSTGRES_USER:-socialboard}}"
 LIVE_DB="${PG_DB:-${POSTGRES_DB:-socialboard}}"
 

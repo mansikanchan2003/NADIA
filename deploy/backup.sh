@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Logical backup of the SocialBoard PostgreSQL database (pg_dump custom format, compressed).
 #
-#   deploy/backup.sh                         # container socialboard-prod-db-1 (prod compose), db/user from deploy/.env.production
+#   deploy/backup.sh                         # container eko-social-analytics-db-1 (prod compose), db/user from .env
 #   DB_CONTAINER=socialboard-db PG_USER=socialboard PG_DB=socialboard deploy/backup.sh   # local dev container
 #
 # Writes backups/socialboard-<UTC timestamp>.dump plus a .sha256 checksum. Copy backups OFF the host (object storage
@@ -10,8 +10,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-if [[ -f deploy/.env.production ]]; then set -a; . deploy/.env.production; set +a; fi
-CONTAINER="${DB_CONTAINER:-socialboard-prod-db-1}"
+if [[ -f .env ]]; then set -a; . .env; set +a; fi
+CONTAINER="${DB_CONTAINER:-eko-social-analytics-db-1}"
 USER_NAME="${PG_USER:-${POSTGRES_USER:-socialboard}}"
 DB_NAME="${PG_DB:-${POSTGRES_DB:-socialboard}}"
 OUT_DIR="${BACKUP_DIR:-backups}"

@@ -1,6 +1,6 @@
 # SocialBoard operations runbook
 
-This covers the production Compose deployment (`docker-compose.prod.yml`). For local development, see the root README.
+This covers the production Compose deployment (`docker-compose.yml`). For local development, see the root README.
 
 ## Architecture
 
@@ -10,7 +10,7 @@ This covers the production Compose deployment (`docker-compose.prod.yml`). For l
                                ┌──────────▼──────────┐   published port (127.0.0.1:8080 by default)
                                │ web  (nginx, :8080) │   static React build + /api reverse proxy
                                └──────────┬──────────┘
-            private network "socialboard-prod_private" — nothing below is published
+            private network "eko-social-analytics_private" — nothing below is published
           ┌───────────────┬───────────────┼────────────────┬───────────────┐
    ┌──────▼─────┐  ┌──────▼─────┐  ┌──────▼──────┐  ┌──────▼─────┐  ┌──────▼────┐
    │ api (:8000)│  │ worker     │  │ beat (1×)   │  │ db (PG 17) │  │ redis 7.4 │
@@ -28,21 +28,21 @@ This covers the production Compose deployment (`docker-compose.prod.yml`). For l
 
 **Compose project names:**
 
-- The production stack is project **`socialboard-prod`**, and its containers are named `socialboard-prod-<service>-1`.
-- The development `docker-compose.yml` is project `socialboard`.
+- The production stack is project **`eko-social-analytics`**, and its containers are named `eko-social-analytics-<service>-1`.
+- The development `docker-compose.dev.yml` is project `socialboard`.
 - They must stay distinct: two projects with the same name and service names replace each other's containers.
 
 ## First deployment (staging or production)
 
 ```bash
-cp deploy/env.production.example deploy/.env.production       # fill in: passwords, SECRET_KEY, FRONTEND_URL, CORS_ORIGINS …
-docker compose -f docker-compose.prod.yml --env-file deploy/.env.production build
-docker compose -f docker-compose.prod.yml --env-file deploy/.env.production up -d
-docker compose -f docker-compose.prod.yml --env-file deploy/.env.production ps
+cp .env.example .env       # fill in: passwords, SECRET_KEY, FRONTEND_URL, CORS_ORIGINS …
+docker compose build
+docker compose up -d
+docker compose ps
 # optional demo dataset (staging only):
-docker compose -f docker-compose.prod.yml --env-file deploy/.env.production exec api python -m scripts.seed_demo_data
+docker compose exec api python -m scripts.seed_demo_data
 # first owner account (prompts for a password):
-docker compose -f docker-compose.prod.yml --env-file deploy/.env.production exec api python -m scripts.create_owner --email you@example.com
+docker compose exec api python -m scripts.create_owner --email you@example.com
 ```
 
 **Startup refusals.** The API refuses to start in production if any of these hold:
@@ -124,13 +124,13 @@ docker compose -f docker-compose.prod.yml --env-file deploy/.env.production exec
 | Secret | Rotation |
 | --- | --- |
 | `SECRET_KEY` | Signs CSRF tokens. Rotating it invalidates current CSRF tokens; users just reload the app, and sessions survive. |
-| `POSTGRES_PASSWORD` | `ALTER USER … PASSWORD …` in the database, update `deploy/.env.production`, then `up -d`. |
+| `POSTGRES_PASSWORD` | `ALTER USER … PASSWORD …` in the database, update `.env`, then `up -d`. |
 | `REDIS_PASSWORD` | Update the env file and `up -d`. Queued messages are re-sent from PostgreSQL. |
 | `INSTAGRAM_TOKEN_ENCRYPTION_KEY` | Set the new key with `INSTAGRAM_TOKEN_KEY_VERSION=n+1` and put the old one in `INSTAGRAM_TOKEN_PREVIOUS_KEYS="n:<old>"`. Tokens are re-encrypted when they are next used or refreshed. Remove the old key only after every account has synced. A lost key means accounts must reconnect. |
 | `INSTAGRAM_APP_SECRET` | Rotate in the Meta App Dashboard, update the env file, restart. Existing tokens keep working. |
 | `AI_API_KEY` | Rotate at the provider, update, restart. |
 
-Keep `deploy/.env.production` out of git (it is ignored) and readable only by the deploy user. Prefer your platform's secret store if it has one.
+Keep `.env` out of git (it is ignored) and readable only by the deploy user. Prefer your platform's secret store if it has one.
 
 ## Meta (Instagram) operations
 

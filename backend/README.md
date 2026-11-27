@@ -41,7 +41,7 @@ backend/
 - Python 3.12 or later.
 - PostgreSQL 15 or later, from **one** of these sources:
   - **The local helper.** It uses the PostgreSQL binaries already installed on your machine and runs a private cluster in `backend/.pgdata` on port 5544. It never touches another PostgreSQL service.
-  - **Docker:** `docker compose --env-file backend/.env up -d db` from the repository root. This uses the same port, has a persistent volume and a health check, and creates the test database automatically.
+  - **Docker:** `docker compose -f docker-compose.dev.yml --env-file backend/.env up -d db` from the repository root. This uses the same port, has a persistent volume and a health check, and creates the test database automatically.
   - **Any PostgreSQL** you control. Point `DATABASE_URL` and `TEST_DATABASE_URL` at it.
 - The local helper and the Docker database both listen on `127.0.0.1:5544`, so run **only one at a time**. Stop the
   helper with `python -m scripts.local_postgres stop` before `docker compose ... up -d db`. They use separate data
@@ -63,7 +63,7 @@ Database (choose one):
 ```bash
 .venv/Scripts/python -m scripts.local_postgres init      # first time: creates cluster + socialboard + socialboard_test
 .venv/Scripts/python -m scripts.local_postgres start     # later sessions (also: status | stop | create-dbs)
-# or, from the repo root:  docker compose --env-file backend/.env up -d db
+# or, from the repo root:  docker compose -f docker-compose.dev.yml --env-file backend/.env up -d db
 ```
 
 Migrate and seed:
@@ -594,7 +594,7 @@ With Unified login, the connection's system-user token can also carry `ads_manag
 ### Running it locally
 
 ```bash
-docker compose --env-file backend/.env up -d db redis           # from the repo root
+docker compose -f docker-compose.dev.yml --env-file backend/.env up -d db redis           # from the repo root
 cd backend
 .venv/Scripts/alembic upgrade head
 .venv/Scripts/python -m uvicorn app.main:app --reload --port 8100                          # API
@@ -825,7 +825,7 @@ SOCIALBOARD_LIVE_AI_EVAL=1 .venv/Scripts/python -m pytest -q tests/test_ai_evalu
   - Rate limits shared through Redis, and stricter production startup checks (docs off, https frontend, no SQL echo or DEBUG logging).
   - Housekeeping of expired sessions and states.
   - An Owner/Admin `GET /api/v1/ops/status` endpoint.
-  - Deploy with `docker-compose.prod.yml` behind TLS. See [docs/OPERATIONS.md](../docs/OPERATIONS.md) and [docs/SECURITY.md](../docs/SECURITY.md).
+  - Deploy with `docker-compose.yml` behind TLS. See [docs/OPERATIONS.md](../docs/OPERATIONS.md) and [docs/SECURITY.md](../docs/SECURITY.md).
 - **Not implemented yet:**
   - email verification and self-service password reset (an admin re-invites instead);
   - multi-factor authentication and SSO;

@@ -81,14 +81,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build backend image
-        run: docker build -t socialboard-backend:ci ./backend
+        run: docker build --target api -t socialboard-backend:ci .
       - name: Build web image
-        run: docker build -t socialboard-web:ci ./frontend
+        run: docker build --target web -t socialboard-web:ci .
       - name: Validate production Compose file (with dummy values)
         run: |
-          cp deploy/env.production.example deploy/.env.production
-          sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-dummy/; s/^REDIS_PASSWORD=$/REDIS_PASSWORD=ci-dummy/' deploy/.env.production
-          docker compose -f docker-compose.prod.yml --env-file deploy/.env.production config --quiet
+          cp .env.example .env
+          sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-dummy/; s/^REDIS_PASSWORD=$/REDIS_PASSWORD=ci-dummy/' .env
+          docker compose config --quiet
       - name: Images run as non-root
         run: |
           test "$(docker run --rm --entrypoint id socialboard-backend:ci -u)" != "0"

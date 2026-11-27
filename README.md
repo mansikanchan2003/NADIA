@@ -1,16 +1,44 @@
-# Eko SocialBoard — Instagram Campaign Intelligence Platform
+# Eko SocialBoard (eko-social-analytics)
 
-- **Phase 1:** a React + TypeScript frontend converted from the Google Stitch export.
-- **Phase 2:** a FastAPI + PostgreSQL backend that serves the same data, which the frontend can use in **API mode**.
-- **Data:** all data is the deterministic **demonstration dataset** (Oct 1–31, 2024 vs a Sep 2024 baseline).
-- **Honesty:** no Instagram or Meta account is connected, no AI model is called, and nothing is published, sent or authorized.
+Eko's internal dashboard for recruiting SBI kiosk / CSP operators through Instagram and Facebook:
+
+- **Instagram analytics:** connected professional accounts (Meta Unified login), background syncs of posts, insights and comments, history.
+- **Ads and leads:** Meta ads and lead forms (AdMarketer port), SBI / ESAF lead qualification, performance, experiments, website signups.
+- **Publishing:** post or schedule photos, carousels, reels and stories; Ad Studio builds ads and can publish them paused.
+- **AI insights:** provider-independent and off by default; numbers come only from deterministic analytics.
+- **Honesty:** without credentials every integration stays disabled and the app shows the labelled demonstration dataset; Meta and AI paths are tested only against mocked APIs.
+
+Stack: FastAPI · SQLAlchemy/Alembic · PostgreSQL · Celery + Redis · React + TypeScript + Vite + Tailwind · 9 interface languages.
+
+## Deploy (Docker)
+
+`.github/workflows/deploy.yml` builds two images from the root `Dockerfile` on every push to `main` and pushes them to GitHub Container Registry:
+`ghcr.io/eko-indev-team/eko-social-analytics-api` and `ghcr.io/eko-indev-team/eko-social-analytics-web` (tags `latest`, short SHA, and `v*` versions).
+
+On the server (Docker Compose v2):
+
+```bash
+echo <GitHub token with read:packages> | docker login ghcr.io -u <github-user> --password-stdin   # images are private
+cp .env.example .env            # fill in passwords, SECRET_KEY, FRONTEND_URL, Meta/AI settings — never commit .env
+docker compose pull
+docker compose up -d            # migrate runs first, then api / worker / beat / web
+docker compose exec api python -m scripts.create_owner --email you@eko.co.in   # first login
+```
+
+Only `web` publishes a port (default `127.0.0.1:8080`); put a TLS reverse proxy in front of it. Details: [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
+## Repository layout
 
 ```
-SocialBoard/
+eko-social-analytics/
 ├─ design-reference/     # Original Stitch export (unchanged, source of truth for the UI)
 ├─ frontend/             # React app — runs standalone on bundled demo data (default) or against the API
 ├─ backend/              # FastAPI + SQLAlchemy + Alembic + PostgreSQL (see backend/README.md)
-└─ docker-compose.yml    # optional local PostgreSQL (the backend also has a Docker-free helper)
+├─ docker-compose.dev.yml   # local PostgreSQL + Redis for development (the backend also has a Docker-free helper)
+├─ Dockerfile              # one Dockerfile, two images: --target api / --target web
+├─ docker-compose.yml      # deployment stack (api, worker, beat, migrate, web, db, redis)
+├─ .env.example            # deployment settings → copy to .env
+└─ .github/workflows/      # ci.yml (tests) and deploy.yml (build + push images to GHCR)
 ```
 
 ## Two ways to run the frontend
@@ -43,7 +71,7 @@ SocialBoard/
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements-dev.txt        # macOS/Linux: .venv/bin/python
 cp .env.example .env                                             # set a local-only password (3 places)
-.venv/Scripts/python -m scripts.local_postgres init              # or: docker compose --env-file backend/.env up -d db  (repo root)
+.venv/Scripts/python -m scripts.local_postgres init              # or: docker compose -f docker-compose.dev.yml --env-file backend/.env up -d db  (repo root)
 .venv/Scripts/alembic upgrade head
 .venv/Scripts/python -m scripts.seed_demo_data                   # idempotent
 .venv/Scripts/python -m scripts.create_owner --email you@example.com   # first sign-in account; prompts for a password
@@ -59,7 +87,7 @@ Later sessions only need `python -m scripts.local_postgres start` (or the Docker
 **Background sync (optional, Phase 6).** Live Instagram syncs need Redis, a worker and one scheduler:
 
 ```bash
-docker compose --env-file backend/.env up -d redis                                         # repo root; set REDIS_URL in backend/.env
+docker compose -f docker-compose.dev.yml --env-file backend/.env up -d redis                                         # repo root; set REDIS_URL in backend/.env
 cd backend && .venv/Scripts/celery -A app.worker.celery_app worker --loglevel=INFO --pool=threads   # third terminal
 cd backend && .venv/Scripts/celery -A app.worker.celery_app beat --loglevel=INFO --schedule=.celerybeat/schedule   # fourth terminal
 ```
@@ -94,7 +122,7 @@ cd backend && .venv/Scripts/alembic upgrade head && .venv/Scripts/alembic check 
 
 ## Production deployment (Phase 8)
 
-The deployment is container-based: `docker-compose.prod.yml` runs these services:
+The deployment is container-based: `docker-compose.yml` runs these services:
 
 - `web`: nginx serving the React build and reverse-proxying `/api`;
 - `api`: uvicorn;
@@ -106,9 +134,9 @@ The deployment is container-based: `docker-compose.prod.yml` runs these services
 Only `web` publishes a port. Put TLS in front of it.
 
 ```bash
-cp deploy/env.production.example deploy/.env.production      # fill in real values; never commit
-docker compose -f docker-compose.prod.yml --env-file deploy/.env.production build
-docker compose -f docker-compose.prod.yml --env-file deploy/.env.production up -d
+cp .env.example .env      # fill in real values; never commit
+docker compose pull       # or build locally: docker compose build
+docker compose up -d
 ```
 
 | Document | Contents |
