@@ -26,7 +26,7 @@
     {
       "id": "usr-mansi",
       "name": "Mansi Kanchan",
-      "email": "mansi.kanchan.intern@eko.co.in",
+      "email": "workspace.owner@eko.co.in",
       "role": "Admin",
       "access": "Owner",
       "status": "active",
@@ -6212,7 +6212,7 @@
       ],
       "schedule": "monthly",
       "recipients": [
-        "mansi.kanchan.intern@eko.co.in",
+        "workspace.owner@eko.co.in",
         "rahul.verma@eko.example"
       ],
       "status": "ready",
@@ -6462,7 +6462,7 @@
       ],
       "schedule": "weekly",
       "recipients": [
-        "mansi.kanchan.intern@eko.co.in"
+        "workspace.owner@eko.co.in"
       ],
       "status": "scheduled",
       "icon": "event_repeat",

@@ -21,7 +21,7 @@
     {
       "id": "usr-mansi",
       "name": "Mansi Kanchan",
-      "email": "mansi.kanchan.intern@eko.co.in",
+      "email": "workspace.owner@eko.co.in",
       "role": "Admin",
       "access": "Owner",
       "status": "active",
@@ -70,7 +70,7 @@
   "/me": {
     "id": "usr-mansi",
     "name": "Mansi Kanchan",
-    "email": "mansi.kanchan.intern@eko.co.in",
+    "email": "workspace.owner@eko.co.in",
     "role": "Admin",
     "access": "Owner",
     "status": "active",
@@ -7606,7 +7606,7 @@
       "kind": "member",
       "name": "Mansi Kanchan",
       "shortLabel": "Operator: Mansi K.",
-      "email": "mansi.kanchan.intern@eko.co.in",
+      "email": "workspace.owner@eko.co.in",
       "role": "Admin · Owner"
     },
     {
@@ -14948,7 +14948,7 @@
       ],
       "schedule": "monthly",
       "recipients": [
-        "mansi.kanchan.intern@eko.co.in",
+        "workspace.owner@eko.co.in",
         "rahul.verma@eko.example"
       ],
       "status": "ready",
@@ -15198,7 +15198,7 @@
       ],
       "schedule": "weekly",
       "recipients": [
-        "mansi.kanchan.intern@eko.co.in"
+        "workspace.owner@eko.co.in"
       ],
       "status": "scheduled",
       "icon": "event_repeat",
@@ -15469,7 +15469,7 @@
     ],
     "schedule": "monthly",
     "recipients": [
-      "mansi.kanchan.intern@eko.co.in",
+      "workspace.owner@eko.co.in",
       "rahul.verma@eko.example"
     ],
     "status": "ready",
@@ -15719,7 +15719,7 @@
     ],
     "schedule": "weekly",
     "recipients": [
-      "mansi.kanchan.intern@eko.co.in"
+      "workspace.owner@eko.co.in"
     ],
     "status": "scheduled",
     "icon": "event_repeat",

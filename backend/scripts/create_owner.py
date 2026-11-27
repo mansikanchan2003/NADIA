@@ -1,7 +1,7 @@
 """Create (or reset) the Owner account of a workspace — admin-provisioned onboarding.
 
     python -m scripts.create_owner --email owner@eko.co.in --name "Mansi Kanchan"
-    python -m scripts.create_owner --email mansi.kanchan.intern@eko.co.in --member usr-mansi     # link the seeded owner
+    python -m scripts.create_owner --email workspace.owner@eko.co.in --member usr-mansi     # link the seeded owner
 
 The password is read from a hidden prompt (or the SOCIALBOARD_OWNER_PASSWORD environment variable for
 automation). It is never accepted as a command-line argument, printed or logged.

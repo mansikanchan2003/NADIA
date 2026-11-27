@@ -14,7 +14,7 @@ from app.services.common import utcnow
 
 from .conftest import TEST_PASSWORD, UNREACHABLE_DB, api, make_settings
 
-OWNER_EMAIL = "mansi.kanchan.intern@eko.co.in"  # seeded workspace owner (member id usr-mansi)
+OWNER_EMAIL = "workspace.owner@eko.co.in"  # seeded workspace owner (member id usr-mansi)
 
 
 def login(client, email=OWNER_EMAIL, password=TEST_PASSWORD, **headers):
