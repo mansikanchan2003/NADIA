@@ -1,4 +1,4 @@
-# Eko SocialBoard — deployment stack (single host, Docker Compose v2).
+# Eko NADIA — deployment stack (single host, Docker Compose v2).
 #
 #   cp .env.example .env                 # fill in real values (never commit .env)
 #   docker compose pull                  # images pushed to GHCR by .github/workflows/deploy.yml
