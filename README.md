@@ -22,7 +22,7 @@ echo <GitHub token with read:packages> | docker login ghcr.io -u <github-user> -
 cp .env.example .env            # fill in passwords, SECRET_KEY, FRONTEND_URL, Meta/AI settings — never commit .env
 docker compose pull
 docker compose up -d            # migrate runs first, then api / worker / beat / web
-docker compose exec api python -m scripts.create_owner --email you@eko.co.in   # first login
+docker compose exec api python -m scripts.create_owner --email you@eko.co.in --create-workspace "Eko India"   # first workspace + Owner login (empty production DB)
 ```
 
 Only `web` publishes a port (default `127.0.0.1:8080`); put a TLS reverse proxy in front of it. Details: [docs/OPERATIONS.md](docs/OPERATIONS.md).
